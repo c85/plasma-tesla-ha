@@ -30,18 +30,24 @@ PlasmaExtras.Representation {
 
     // ---------- not connected states ----------
     PlasmaExtras.PlaceholderMessage {
+        id: placeholder
         anchors.centerIn: parent
         width: parent.width - Kirigami.Units.gridUnit * 2
         visible: !root.hasData
-        iconName: root.connState === "notoken" || root.connState === "error" ? "dialog-warning" : "car"
-        text: root.connState === "notoken" ? i18n("No Home Assistant token")
-            : root.connState === "error" ? i18n("Can't reach Home Assistant")
-            : i18n("Connecting…")
+        readonly property bool needsSetup: root.connState === "notoken" || root.connState === "setup"
+        iconName: needsSetup ? "configure" : root.connState === "error" ? "dialog-warning" : "car"
+        text: needsSetup ? i18n("Connect your Tesla")
+            : root.connState === "error" ? i18n("Can't connect to %1", root.sourceName)
+            : i18n("Connecting to %1…", root.sourceName)
         explanation: root.lastError
         helpfulAction: QQC2.Action {
-            icon.name: "view-refresh"
-            text: i18n("Retry")
-            onTriggered: root.reconnect()
+            icon.name: placeholder.needsSetup ? "configure" : "view-refresh"
+            text: placeholder.needsSetup ? i18n("Open Settings…") : i18n("Retry")
+            onTriggered: {
+                if (placeholder.needsSetup)
+                    Plasmoid.internalAction("configure").trigger()
+                else root.reconnect()
+            }
         }
     }
 

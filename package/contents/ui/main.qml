@@ -11,7 +11,13 @@ PlasmoidItem {
 
     // ---------- configuration ----------
     readonly property string haUrl: (Plasmoid.configuration.haUrl || "").replace(/\/+$/, "")
-    readonly property string prefix: Plasmoid.configuration.vehiclePrefix || "my_car"
+    // Data source: Home Assistant (websocket) or a cloud service (REST, see RestBackend).
+    readonly property string backend: Plasmoid.configuration.backend || "ha"
+    readonly property bool isHA: backend === "ha"
+    readonly property string sourceName: isHA ? "Home Assistant" : backend === "tessie" ? "Tessie" : "Teslemetry"
+    // HA entity prefix: configured, else found automatically. Cloud sources use a fixed one.
+    property string detectedPrefix: ""
+    readonly property string prefix: isHA ? (Plasmoid.configuration.vehiclePrefix || detectedPrefix) : "car"
     readonly property string wsUrl: haUrl.replace(/^http/, "ws") + "/api/websocket"
     readonly property real rate: Plasmoid.configuration.electricityRate
     readonly property color paint: Plasmoid.configuration.paintColor || "#5f6266"
@@ -20,7 +26,7 @@ PlasmoidItem {
 
     // ---------- connection state ----------
     property string token: ""
-    property string connState: "init"      // init | notoken | connecting | auth | live | error
+    property string connState: "init"      // init | setup | notoken | connecting | auth | live | error
     property string lastError: ""
     property int msgId: 1
     property int subId: -1
@@ -32,7 +38,24 @@ PlasmoidItem {
     property real now: Date.now() / 1000
 
     // ---------- entity helpers (read rev so bindings refresh) ----------
-    function eid(domain, key) { return domain + "." + prefix + "_" + key }
+    // The HA Tesla integrations (Tesla Fleet, Teslemetry, Tessie) name a few
+    // entities differently; fall back to the alternative name when it's the one present.
+    readonly property var aliases: ({
+        "cover.windows": "vent_windows",
+        "binary_sensor.preconditioning": "preconditioning_enabled",
+        "switch.defrost": "defrost_mode",
+        "select.seat_heater_front_left": "seat_heater_left",
+        "select.seat_heater_front_right": "seat_heater_right"
+    })
+    function eid(domain, key) {
+        const id = domain + "." + prefix + "_" + key
+        const alt = aliases[domain + "." + key]
+        if (alt && !(id in st) && !(id in lastKnown)) {
+            const a = domain + "." + prefix + "_" + alt
+            if ((a in st) || (a in lastKnown)) return a
+        }
+        return id
+    }
     // Live state if it's real; otherwise the last real value HA recorded (after an
     // HA restart / integration reload Tesla entities stay "unknown" until the car
     // wakes, which can be hours). Fallback entries carry fallback: true.
@@ -76,16 +99,22 @@ PlasmoidItem {
         ["update", ["update"]],
         ["button", ["flash_lights", "honk_horn", "wake", "homelink"]]
     ]
+    function domainKey(d, k) { return d + "." + prefix + "_" + k }
     function watchedIds() {
         let out = ["zone.home"]
-        for (const [d, keys] of watched) for (const k of keys) out.push(eid(d, k))
+        for (const [d, keys] of watched) for (const k of keys) {
+            out.push(domainKey(d, k))
+            const alt = aliases[d + "." + k]
+            if (alt) out.push(domainKey(d, alt))
+        }
         return out
     }
 
     // ---------- derived vehicle model ----------
     readonly property string carName: {
         const f = attr("sensor", "battery_level", "friendly_name")
-        return f ? f.replace(/\s*Battery level$/i, "") : prefix.charAt(0).toUpperCase() + prefix.slice(1)
+        if (f) return f.replace(/\s*Battery level$/i, "")
+        return isHA && prefix ? prefix.charAt(0).toUpperCase() + prefix.slice(1).replace(/_/g, " ") : "Tesla"
     }
     readonly property bool hasData: rev >= 0 && ent("sensor", "battery_level") !== undefined
     readonly property real battery: num("sensor", "battery_level")
@@ -229,8 +258,8 @@ PlasmoidItem {
     Plasmoid.status: warnings.length > 0 ? PlasmaCore.Types.NeedsAttentionStatus : PlasmaCore.Types.ActiveStatus
     toolTipMainText: carName
     toolTipSubText: {
-        if (connState === "notoken") return i18n("No Home Assistant token found in the keyring")
-        if (!hasData) return i18n("Connecting to Home Assistant…")
+        if (connState === "setup" || connState === "notoken") return i18n("Not set up yet: open the widget's settings")
+        if (!hasData) return connState === "error" ? lastError : i18n("Connecting to %1…", sourceName)
         let parts = [Math.round(battery) + "%"]
         if (!isNaN(range)) parts.push(fmtRange)
         if (statusLine) parts.push(statusLine)
@@ -244,7 +273,7 @@ PlasmoidItem {
     compactRepresentation: CompactView {}
     fullRepresentation: FullView {}
 
-    onExpandedChanged: if (expanded) loadHistory()
+    onExpandedChanged: if (expanded) { loadHistory(); if (!isHA) rest.refreshSoon() }
 
     Plasmoid.contextualActions: [
         PlasmaCore.Action {
@@ -255,7 +284,18 @@ PlasmoidItem {
         PlasmaCore.Action {
             text: i18n("Open in Home Assistant")
             icon.name: "internet-services"
+            visible: root.isHA && root.haUrl !== ""
             onTriggered: Qt.openUrlExternally(root.haUrl)
+        },
+        PlasmaCore.Action {
+            // Cloud sources don't know where home is; HA uses its own home zone.
+            text: i18n("Set home to the car's current location")
+            icon.name: "go-home"
+            visible: !root.isHA && !isNaN(root.lat)
+            onTriggered: {
+                Plasmoid.configuration.homeLat = String(root.lat)
+                Plasmoid.configuration.homeLon = String(root.lon)
+            }
         }
     ]
 
@@ -279,17 +319,28 @@ PlasmoidItem {
         }
     }
     function shq(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'" }
+    // Tokens live in the Secret Service keyring (KWallet / GNOME Keyring), one per
+    // source: service=<secretService> backend=<ha|tessie|teslemetry>. Tokens saved
+    // before there were several sources have no backend attribute; HA falls back to those.
     function loadToken() {
         connState = "init"
         exec.run("printf %s \"$HOME\"", (code, out) => { root.homeDir = out })
-        exec.run("secret-tool lookup service " + shq(Plasmoid.configuration.secretService || "plasma-tesla-ha"), (code, out) => {
+        if (isHA && !haUrl) {
+            connState = "setup"
+            lastError = i18n("Set your Home Assistant URL in the widget settings")
+            return
+        }
+        const svc = shq(Plasmoid.configuration.secretService || "plasma-tesla-ha")
+        let cmd = "secret-tool lookup service " + svc + " backend " + shq(backend)
+        if (isHA) cmd += " || secret-tool lookup service " + svc
+        exec.run(cmd, (code, out) => {
             if (code === 0 && out.length > 20) {
                 token = out
                 connect()
             } else {
                 token = ""
                 connState = "notoken"
-                lastError = i18n("No token in keyring (service \"%1\")", Plasmoid.configuration.secretService)
+                lastError = i18n("No %1 token saved yet: add it in the widget settings", sourceName)
             }
         })
     }
@@ -315,7 +366,7 @@ PlasmoidItem {
             if (!isNaN(root.geoLat) && Math.abs(root.geoLat - root.lat) < 0.0015 && Math.abs(root.geoLon - root.lon) < 0.0015) return
             root.geoLat = root.lat; root.geoLon = root.lon
             const url = "https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=17&lat=" + root.lat + "&lon=" + root.lon
-            exec.run("curl -s -m 10 -A 'plasma-tesla-ha/1.1 (KDE Plasma widget)' " + root.shq(url), (code, out) => {
+            exec.run("curl -s -m 10 -A 'plasma-tesla-ha/2.0 (KDE Plasma widget)' " + root.shq(url), (code, out) => {
                 try {
                     const d = JSON.parse(out), a = d.address || {}
                     const place = d.name && d.name !== a.road ? d.name : ""
@@ -335,9 +386,10 @@ PlasmoidItem {
         const c = Plasmoid.configuration
         if (!cacheDir || !c.useRender || !c.paintCode) { carImage = ""; return }
         const codes = [c.trimCode, c.paintCode, c.wheelCode, c.interiorCode].filter(x => x)
-        const file = cacheDir + "/render_my_" + codes.join("_") + ".png"
+        const model = c.carModel || "my"
+        const file = cacheDir + "/render_" + model + "_" + codes.join("_") + ".png"
         const url = "https://static-assets.tesla.com/configurator/compositor?context=design_studio_2&options="
-            + codes.map(x => "$" + x).join(",") + "&view=STUD_3QTR&model=my&size=1440&bkba_opt=1"
+            + codes.map(x => "$" + x).join(",") + "&view=STUD_3QTR&model=" + model + "&size=1440&bkba_opt=1"
         exec.run("mkdir -p " + shq(cacheDir) + " && { [ -s " + shq(file) + " ] || { curl -sfL -m 20 -A 'Mozilla/5.0 (plasma-tesla-ha)' -o "
                  + shq(file + ".part") + " " + shq(url) + " && mv " + shq(file + ".part") + " " + shq(file) + "; }; }",
                  (code) => { carImage = code === 0 ? "file://" + file : "" })
@@ -393,10 +445,20 @@ PlasmoidItem {
     function connect() {
         if (!token) { loadToken(); return }
         connState = "connecting"
-        ws.active = false
-        ws.active = true
+        if (isHA) {
+            ws.active = false
+            ws.active = true
+        } else {
+            rest.start()
+        }
     }
-    function reconnect() { ws.active = false; loadToken() }
+    function reconnect() {
+        ws.active = false
+        rest.stop()
+        st = ({}); lastKnown = ({}); detectedPrefix = ""
+        rev++
+        loadToken()
+    }
     function send(obj, cb) {
         if (ws.status !== WebSocket.Open) return -1
         if (obj.type !== "auth") {
@@ -419,11 +481,8 @@ PlasmoidItem {
             break
         case "auth_ok":
             st = ({})
-            subId = send({ type: "subscribe_entities", entity_ids: watchedIds() }, null)
-            connState = "live"
-            lastError = ""
-            loadHistory()
-            loadLastKnown()
+            if (prefix) subscribe()
+            else detectVehicle()
             break
         case "event":
             if (m.id === subId) applyEvent(m.event)
@@ -434,6 +493,85 @@ PlasmoidItem {
             break
         }
     }
+    function subscribe() {
+        subId = send({ type: "subscribe_entities", entity_ids: watchedIds() }, null)
+        connState = "live"
+        lastError = ""
+        loadHistory()
+        loadLastKnown()
+    }
+    // No prefix configured: find the car among HA's entities. A Tesla is the
+    // device that has both <prefix>_battery_level and a charge limit / charge cable.
+    function detectVehicle() {
+        send({ type: "get_states" }, (success, res) => {
+            if (!success || !res) { connState = "error"; lastError = i18n("Couldn't read entities from Home Assistant"); return }
+            const ids = {}
+            for (const e of res) ids[e.entity_id] = true
+            let found = ""
+            for (const e of res) {
+                const m = /^sensor\.(.+)_battery_level$/.exec(e.entity_id)
+                if (m && (ids["number." + m[1] + "_charge_limit"] || ids["binary_sensor." + m[1] + "_charge_cable"])) { found = m[1]; break }
+            }
+            if (!found) {
+                connState = "error"
+                lastError = i18n("No Tesla found in Home Assistant. Is the Tesla Fleet, Teslemetry or Tessie integration set up?")
+                return
+            }
+            detectedPrefix = found
+            subscribe()
+        })
+    }
+    // Cloud sources deliver a full snapshot each poll.
+    function applySnapshot(map, asOf) {
+        const t = asOf || Date.now() / 1000
+        let next = ({})
+        for (const id in map) {
+            const old = st[id], s = String(map[id].s)
+            next[id] = { s: s, a: map[id].a || {}, lc: old && old.s === s ? old.lc : t, lu: t }
+        }
+        st = next
+        rev++
+        checkNotifications()
+        recordHistory()
+    }
+    RestBackend {
+        id: rest
+        service: root.isHA ? "" : root.backend
+        token: root.isHA ? "" : root.token
+        vin: (Plasmoid.configuration.vehicleId || "").trim()
+        homeLat: parseFloat(Plasmoid.configuration.homeLat)
+        homeLon: parseFloat(Plasmoid.configuration.homeLon)
+        fast: root.expanded
+        onConnected: if (root.connState !== "live") { root.connState = "live"; root.lastError = ""; root.loadHistory() }
+        onSnapshot: (entities, asOf) => root.applySnapshot(entities, asOf)
+        onFailed: (message, fatal) => {
+            root.lastError = message
+            if (fatal || !root.hasData) root.connState = "error"
+        }
+    }
+
+    // ---------- local history (cloud sources: the widget records its own) ----------
+    property var localHist: []             // [{t, b, c}] oldest first
+    readonly property string histFile: cacheDir ? cacheDir + "/history-" + backend + ".jsonl" : ""
+    function readLocalHistory() {
+        if (isHA || !histFile) return
+        exec.run("tail -n 50000 " + shq(histFile) + " 2>/dev/null", (code, out) => {
+            let h = []
+            for (const line of out.split("\n")) { try { const r = JSON.parse(line); if (r && r.t) h.push(r) } catch (e) {} }
+            localHist = h.concat(localHist)
+            loadHistory()
+        })
+    }
+    onHistFileChanged: { localHist = []; readLocalHistory() }
+    function recordHistory() {
+        if (isHA || !histFile || isNaN(battery)) return
+        const t = Math.round(Date.now() / 1000), last = localHist.length ? localHist[localHist.length - 1] : null
+        if (last && last.b === battery && last.c === chargingState && t - last.t < 900) return
+        const rec = { t: t, b: battery, c: chargingState }
+        localHist.push(rec)
+        exec.run("mkdir -p " + shq(cacheDir) + " && printf '%s\\n' " + shq(JSON.stringify(rec)) + " >> " + shq(histFile), null)
+    }
+
     function applyEvent(ev) {
         if (ev.a) for (const id in ev.a) {
             const x = ev.a[id]
@@ -498,6 +636,7 @@ PlasmoidItem {
     property bool historyLoading: false
     function loadHistory(hours) {
         if (hours) historyHours = hours
+        if (!isHA) { loadLocalHistory(); return }
         if (connState !== "live") return
         historyLoading = true
         const to = Date.now() / 1000, from = to - historyHours * 3600
@@ -522,12 +661,35 @@ PlasmoidItem {
             history = { battery: pts, charging: spans, from: from, to: to }
         })
     }
+    function loadLocalHistory() {
+        const to = Date.now() / 1000, from = to - historyHours * 3600
+        let i = localHist.length
+        while (i > 0 && localHist[i - 1].t >= from) i--
+        const recs = localHist.slice(Math.max(0, i - 1))   // include the value in force at `from`
+        const pts = recs.filter(r => typeof r.b === "number").map(r => ({ t: Math.max(r.t, from), v: r.b }))
+        let spans = [], startT = null
+        for (const r of recs) {
+            const t = Math.max(r.t, from), on = r.c === "charging" || r.c === "starting"
+            if (on && startT === null) startT = t
+            else if (!on && startT !== null) { spans.push([startT, t]); startT = null }
+        }
+        if (startT !== null) spans.push([startT, to])
+        history = { battery: pts, charging: spans, from: from, to: to }
+    }
     Timer { interval: 600000; running: root.connState === "live"; repeat: true; onTriggered: root.loadHistory() }
 
     // ---------- actions ----------
     property string busy: ""
     function callService(domain, service, entity, data, label) {
         busy = label || service
+        if (!isHA) {
+            const key = entity.slice((domain + "." + prefix + "_").length)
+            rest.command(domain, service, key, data, (success, message) => {
+                busy = ""
+                if (!success) notify(i18n("Command failed"), message || service, "dialog-error")
+            })
+            return
+        }
         const msg = { type: "call_service", domain: domain, service: service, target: { entity_id: entity } }
         if (data) msg.service_data = data
         send(msg, (success, err) => {
@@ -609,10 +771,15 @@ PlasmoidItem {
 
     // reconnect when the config changes
     onHaUrlChanged: if (connState !== "init") reconnect()
-    onPrefixChanged: if (connState === "live") reconnect()
     Connections {
         target: Plasmoid.configuration
         function onSecretServiceChanged() { root.reconnect() }
+        function onBackendChanged() { root.reconnect() }
+        function onVehiclePrefixChanged() { root.reconnect() }
+        function onVehicleIdChanged() { root.reconnect() }
+        function onTokenRevChanged() { root.reconnect() }
+        function onCarModelChanged() { root.fetchCarImage() }
+        function onInteriorCodeChanged() { root.fetchCarImage() }
         function onShowMapChanged() { mapTimer.restart() }
         function onUseRenderChanged() { root.fetchCarImage() }
         function onPaintCodeChanged() { root.fetchCarImage() }

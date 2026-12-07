@@ -11,7 +11,7 @@ for dy in -1 0 1; do
     x=$((cx + dx)); y=$((cy + dy))
     f="$dir/${style}_${z}_${x}_${y}.png"
     [ -s "$f" ] && continue
-    curl -sf -m 10 -A 'plasma-tesla-ha/1.1 (KDE Plasma widget; personal use)' \
+    curl -sf -m 10 -A 'plasma-tesla-ha/2.0 (KDE Plasma widget; personal use)' \
       -o "$f.part" "https://tile.openstreetmap.org/$z/$x/$y.png" \
       && mv "$f.part" "$f" || { rm -f "$f.part"; fail=1; }
   done

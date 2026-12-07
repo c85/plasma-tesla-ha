@@ -4,15 +4,21 @@
       xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
   <kcfgfile name=""/>
   <group name="General">
+    <entry name="backend" type="String"><default>ha</default></entry>
     <entry name="haUrl" type="String"><default></default></entry>
-    <entry name="vehiclePrefix" type="String"><default>my_car</default></entry>
+    <entry name="vehiclePrefix" type="String"><default></default></entry>
+    <entry name="vehicleId" type="String"><default></default></entry>
+    <entry name="tokenRev" type="Int"><default>0</default></entry>
+    <entry name="homeLat" type="String"><default></default></entry>
+    <entry name="homeLon" type="String"><default></default></entry>
     <entry name="secretService" type="String"><default>plasma-tesla-ha</default></entry>
     <entry name="paintColor" type="String"><default>#5f6266</default></entry>
     <entry name="useRender" type="Bool"><default>true</default></entry>
-    <entry name="paintCode" type="String"><default>PN01</default></entry>
-    <entry name="trimCode" type="String"><default>MTY48</default></entry>
-    <entry name="wheelCode" type="String"><default>WY19P</default></entry>
-    <entry name="interiorCode" type="String"><default>IPB7</default></entry>
+    <entry name="carModel" type="String"><default>my</default></entry>
+    <entry name="paintCode" type="String"><default></default></entry>
+    <entry name="trimCode" type="String"><default></default></entry>
+    <entry name="wheelCode" type="String"><default></default></entry>
+    <entry name="interiorCode" type="String"><default></default></entry>
     <entry name="panelShowRange" type="Bool"><default>false</default></entry>
     <entry name="showMap" type="Bool"><default>true</default></entry>
     <entry name="electricityRate" type="Double"><default>0.15</default></entry>

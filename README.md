@@ -1,0 +1,117 @@
+# Tesla Status: a KDE Plasma widget
+
+A Plasma 6 widget that shows your Tesla's battery, charging, climate, location and doors in the panel or on the desktop, with controls for lock, climate, charging, trunks and more.
+
+It can get its data from any of these sources:
+
+| Source | What you need | Controls | Battery history |
+|---|---|---|---|
+| **Home Assistant** | Home Assistant with the **Tesla Fleet**, **Teslemetry** or **Tessie** integration, plus a long-lived access token | ✅ | From Home Assistant |
+| **Tessie** *(experimental)* | A Tessie subscription and API token | ✅ | Recorded by the widget |
+| **Teslemetry** *(experimental)* | A Teslemetry subscription and API token | ✅ (needs Teslemetry's virtual key on the car) | Recorded by the widget |
+
+> The Tessie and Teslemetry sources were written from their API documentation and haven't been tested against a real account yet. Bug reports are welcome.
+
+## Features
+
+- **Panel icon:** a battery ring with the charge percentage or range. It turns into a warning when something needs attention.
+- **Overview tab:**
+  - charge level and range
+  - charging power, rate, energy added and estimated cost
+  - a charge limit slider
+  - navigation ETA
+  - tire pressures
+  - a picture of your car
+- **Climate tab:**
+  - on/off and target temperature
+  - Keep / Dog / Camp modes
+  - seat and steering wheel heaters
+  - defrost
+- **History tab:** a battery graph with charging sessions marked.
+- **Map tab:** an OpenStreetMap view of where the car is, with the street name.
+- **Controls:** lock/unlock, frunk, trunk, charge port, sentry, flash lights, wake and HomeLink (shown when the car is near home). Unlock, wake and the garage need a second click to confirm.
+- **Notifications:**
+  - charging finished or stopped early
+  - car left unlocked or open while away
+  - hot cabin, with a "cool it down" button
+- **When the car is asleep:** the widget shows the last known values and marks them as stale instead of showing blanks.
+
+## Install
+
+Requirements:
+- KDE Plasma 6
+- `secret-tool` (libsecret) for keeping your token in the keyring
+- `curl`, `notify-send`
+
+Install a downloaded release:
+
+```sh
+kpackagetool6 -t Plasma/Applet -i tesla-status-*.plasmoid
+```
+
+Or install from source:
+
+```sh
+git clone https://github.com/c85/plasma-tesla-ha
+kpackagetool6 -t Plasma/Applet -i plasma-tesla-ha/package
+```
+
+To update later, run the same command with `-u` instead of `-i`.
+
+Then right-click your panel or desktop, choose **Add Widgets…** and add **Tesla Status**.
+
+## Set up
+
+Open the widget's settings (right-click → **Configure…**) and choose your data source.
+
+### Home Assistant
+1. In Home Assistant, open your profile → **Security** → **Long-lived access tokens** → **Create token**.
+2. In the widget settings:
+   1. Enter your Home Assistant URL, e.g. `http://homeassistant.local:8123`.
+   2. Paste the token and click **Save to keyring**.
+   3. Click **Apply**.
+3. The car is found automatically. If you have several, enter the entity prefix of the one you want. For `sensor.my_car_battery_level`, the prefix is `my_car`.
+
+The garage button and the "at home" charging cost use Home Assistant's home zone.
+
+### Tessie
+1. Create an API token in the Tessie dashboard: **Settings → API**.
+2. Choose **Tessie**, paste the token, click **Save to keyring**, then **Apply**.
+3. The first car on the account is used unless you enter a VIN.
+4. Park at home, right-click the widget and choose **Set home to the car's current location**. This enables the garage button and home charging cost.
+
+### Teslemetry
+1. Create an access token in the Teslemetry console.
+2. Install Teslemetry's virtual key on the car, which is needed for commands: open <https://tesla.com/_ak/teslemetry.com> on your phone.
+3. Choose **Teslemetry**, paste the token, click **Save to keyring**, then **Apply**. Set your home location as for Tessie.
+
+The widget reads Teslemetry's cached vehicle data, which never wakes the car. It reads every 5 minutes, or every minute while you're driving or charging or have the popup open. Commands, and refreshes while the car is awake, may use Teslemetry credits.
+
+## Car picture (optional)
+
+With paint, trim, wheel and interior option codes set, the widget shows Tesla's own render of your configuration. Without them, it draws a simple top-down car in your paint colour.
+
+You can find your codes in:
+- the Tesla app or your order details
+- Tessie's or Teslemetry's vehicle data (`vehicle_config`)
+- third-party option-code lists
+
+| | Example codes |
+|---|---|
+| Model Y (2025) | trim `MTY48`, wheels `WY19P`, interior `IPB7` |
+| Paint | Stealth Grey `PN01`, Pearl White `PPSW`, Diamond Black `PX02`, Quicksilver `PN00`, Ultra Red `PR01` |
+
+## Privacy
+
+- Your token is stored in your desktop keyring (KWallet or GNOME Keyring) through the Secret Service API. It is never written to the widget's settings file.
+- Vehicle data goes only between your computer and the source you chose.
+- The widget also uses these outside services:
+  - OpenStreetMap map tiles and Nominatim street-name lookups. These send the car's approximate position. Tiles are cached locally for 30 days. You can turn the map off in the settings.
+  - Tesla's configurator images, only if you enable the car picture. No vehicle data is sent.
+- Battery history for Tessie and Teslemetry is kept locally in `~/.cache/plasma-tesla-ha/`.
+
+## License
+
+GPL-2.0-or-later. See [LICENSE](LICENSE).
+
+This project is not affiliated with Tesla, Inc., Tessie or Teslemetry.
