@@ -27,8 +27,6 @@ PlasmaExtras.Representation {
     function cap(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : "" }
     readonly property color dimText: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, 0.65)
 
-    onExpandedChanged: if (expanded) root.loadHistory()
-    readonly property bool expanded: root.expanded
 
     // ---------- not connected states ----------
     PlasmaExtras.PlaceholderMessage {

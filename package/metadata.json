@@ -7,7 +7,7 @@
         "Id": "com.c85.teslaha",
         "License": "GPL-2.0+",
         "Name": "Tesla (Home Assistant)",
-        "Version": "1.2.0"
+        "Version": "1.3.0"
     },
     "KPackageStructure": "Plasma/Applet",
     "X-Plasma-API-Minimum-Version": "6.0"

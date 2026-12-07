@@ -244,6 +244,8 @@ PlasmoidItem {
     compactRepresentation: CompactView {}
     fullRepresentation: FullView {}
 
+    onExpandedChanged: if (expanded) loadHistory()
+
     Plasmoid.contextualActions: [
         PlasmaCore.Action {
             text: i18n("Reconnect")
