@@ -64,6 +64,11 @@ Item {
         const d = data && (data.error_description || data.error || data.message)
         return serviceName + ": " + (d || ("HTTP " + status))
     }
+    // Tesla Fleet API request for this car; both Tessie and Teslemetry accept these.
+    function fleet(method, sub, body, cb) {
+        if (!activeVin) { cb(0, null); return }
+        request(method, "/api/1/vehicles/" + activeVin + sub, body, cb)
+    }
     readonly property string serviceName: service === "tessie" ? "Tessie" : "Teslemetry"
 
     function listVehicles() {

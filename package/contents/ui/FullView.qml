@@ -111,6 +111,7 @@ PlasmaExtras.Representation {
             Layout.fillWidth: true
             PlasmaComponents3.TabButton { text: i18n("Overview") }
             PlasmaComponents3.TabButton { text: i18n("Climate") }
+            PlasmaComponents3.TabButton { text: i18n("Schedule") }
             PlasmaComponents3.TabButton { text: i18n("History") }
             PlasmaComponents3.TabButton { text: i18n("Map"); enabled: Plasmoid.configuration.showMap }
         }
@@ -503,6 +504,11 @@ PlasmaExtras.Representation {
                     color: full.dimText
                     text: i18n("The car is asleep; any climate command will wake it.")
                 }
+            }
+
+            // ======================= SCHEDULE =======================
+            ScheduleView {
+                Layout.fillWidth: true
             }
 
             // ======================= HISTORY =======================

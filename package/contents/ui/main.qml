@@ -456,6 +456,7 @@ PlasmoidItem {
         ws.active = false
         rest.stop()
         st = ({}); lastKnown = ({}); detectedPrefix = ""
+        schedules.clear()
         rev++
         loadToken()
     }
@@ -534,6 +535,7 @@ PlasmoidItem {
         checkNotifications()
         recordHistory()
     }
+    property Schedules schedules: Schedules { host: root; rest: rest }
     RestBackend {
         id: rest
         service: root.isHA ? "" : root.backend

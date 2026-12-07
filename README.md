@@ -4,11 +4,11 @@ A Plasma 6 widget that shows your Tesla's battery, charging, climate, location a
 
 It can get its data from any of these sources:
 
-| Source | What you need | Controls | Battery history |
-|---|---|---|---|
-| **Home Assistant** | Home Assistant with the **Tesla Fleet**, **Teslemetry** or **Tessie** integration, plus a long-lived access token | ✅ | From Home Assistant |
-| **Tessie** *(experimental)* | A Tessie subscription and API token | ✅ | Recorded by the widget |
-| **Teslemetry** *(experimental)* | A Teslemetry subscription and API token | ✅ (needs Teslemetry's virtual key on the car) | Recorded by the widget |
+| Source | What you need | Controls | Battery history | Schedules |
+|---|---|---|---|---|
+| **Home Assistant** | Home Assistant with the **Tesla Fleet**, **Teslemetry** or **Tessie** integration, plus a long-lived access token | ✅ | From Home Assistant | Run as HA automations |
+| **Tessie** *(experimental)* | A Tessie subscription and API token | ✅ | Recorded by the widget | The car's own schedules |
+| **Teslemetry** *(experimental)* | A Teslemetry subscription and API token | ✅ (needs Teslemetry's virtual key on the car) | Recorded by the widget | The car's own schedules |
 
 > The Tessie and Teslemetry sources were written from their API documentation and haven't been tested against a real account yet. Bug reports are welcome.
 
@@ -27,6 +27,10 @@ It can get its data from any of these sources:
   - Keep / Dog / Camp modes
   - seat and steering wheel heaters
   - defrost
+- **Schedule tab:**
+  - charging windows: start and/or stop times on chosen days
+  - departure times: the cabin is warm or cool by a set time
+  - add, edit, switch on/off and delete schedules, much like the Tesla app
 - **History tab:** a battery graph with charging sessions marked.
 - **Map tab:** an OpenStreetMap view of where the car is, with the street name.
 - **Controls:** lock/unlock, frunk, trunk, charge port, sentry, flash lights, wake and HomeLink (shown when the car is near home). Unlock, wake and the garage need a second click to confirm.
@@ -86,6 +90,22 @@ The garage button and the "at home" charging cost use Home Assistant's home zone
 3. Choose **Teslemetry**, paste the token, click **Save to keyring**, then **Apply**. Set your home location as for Tessie.
 
 The widget reads Teslemetry's cached vehicle data, which never wakes the car. It reads every 5 minutes, or every minute while you're driving or charging or have the popup open. Commands, and refreshes while the car is awake, may use Teslemetry credits.
+
+## Schedules
+
+The Schedule tab works differently depending on the data source.
+
+**Tessie and Teslemetry** use the car's own schedules, the same ones the Tesla app shows. A change in either place shows up in both. A schedule applies at a location; new ones use the car's current location, as the app does. If the car is asleep, wake it from the tab to load its schedules.
+
+**Home Assistant** can't reach the car's own schedules through its Tesla integrations. Instead, the widget runs your schedules as Home Assistant automations:
+- **Charging:** HA turns charging on at the start time and off at the stop time. The car still stops at its charge limit.
+- **Departure:** HA turns on climate a set number of minutes before the departure time, at an optional temperature. It turns climate off again 30 minutes after, unless the car is being driven.
+
+Things to know about the Home Assistant version:
+- The automations appear in HA as "Tesla Status · …". Their IDs start with `tesla_status_`, and the widget never touches any other automation.
+- They run even when your computer is off.
+- They don't appear in the Tesla app. Leave scheduled charging off in the app so the two don't fight.
+- The token's HA user must be an administrator to create automations.
 
 ## Car picture (optional)
 
