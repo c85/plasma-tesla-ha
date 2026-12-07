@@ -414,7 +414,7 @@ PlasmaExtras.Representation {
                     }
                     Item { Layout.fillWidth: true }
                     PlasmaComponents3.ToolButton {
-                        icon.name: "list-remove"
+                        icon.name: "value-decrease"
                         enabled: root.connState === "live" && !isNaN(root.targetTemp) && root.busy !== "temp"
                         onClicked: root.setTemp(root.targetTemp - 1)
                         PlasmaComponents3.ToolTip { text: i18n("Cooler") }
@@ -425,7 +425,7 @@ PlasmaExtras.Representation {
                         Kirigami.Heading { Layout.alignment: Qt.AlignHCenter; level: 1; text: full.fmt(root.targetTemp, 0, "") + "°" }
                     }
                     PlasmaComponents3.ToolButton {
-                        icon.name: "list-add"
+                        icon.name: "value-increase"
                         enabled: root.connState === "live" && !isNaN(root.targetTemp) && root.busy !== "temp"
                         onClicked: root.setTemp(root.targetTemp + 1)
                         PlasmaComponents3.ToolTip { text: i18n("Warmer") }

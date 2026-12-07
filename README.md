@@ -2,6 +2,8 @@
 
 A Plasma 6 widget that shows your Tesla's battery, charging, climate, location and doors in the panel or on the desktop, with controls for lock, climate, charging, trunks and more.
 
+<p align="center"><img src="docs/screenshots/overview.png" alt="Overview tab: battery ring, charging details, car picture and controls" width="420"></p>
+
 It can get its data from any of these sources:
 
 | Source | What you need | Controls | Battery history | Schedules |
@@ -39,6 +41,19 @@ It can get its data from any of these sources:
   - car left unlocked or open while away
   - hot cabin, with a "cool it down" button
 - **When the car is asleep:** the widget shows the last known values and marks them as stale instead of showing blanks.
+
+<table>
+<tr>
+<td><img src="docs/screenshots/climate.png" alt="Climate tab"></td>
+<td><img src="docs/screenshots/schedule.png" alt="Schedule tab"></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/history.png" alt="History tab"></td>
+<td><img src="docs/screenshots/map.png" alt="Map tab"></td>
+</tr>
+</table>
+
+*The screenshots use the built-in demo car; see [Development](#development).*
 
 ## Install
 
@@ -129,6 +144,12 @@ You can find your codes in:
   - OpenStreetMap map tiles and Nominatim street-name lookups. These send the car's approximate position. Tiles are cached locally for 30 days. You can turn the map off in the settings.
   - Tesla's configurator images, only if you enable the car picture. No vehicle data is sent.
 - Battery history for Tessie and Teslemetry is kept locally in `~/.cache/plasma-tesla-ha/`.
+
+## Development
+
+- **Demo car:** set `backend=demo` in the widget's config to use a made-up car, "Starlight", with no account. It makes no network requests for vehicle data; the map tiles and the car picture still download. There's no option for it in the settings page; it's for development and screenshots.
+- **Screenshots:** `tools/screenshots.sh` regenerates the README screenshots from the demo car. It needs `plasmoidviewer`, which is in the `plasma-sdk` package.
+- **Testing changes:** run `plasmoidviewer -a package` to try the widget in its own window without touching your panel.
 
 ## License
 

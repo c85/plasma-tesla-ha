@@ -1,0 +1,42 @@
+#!/bin/sh
+# Regenerate docs/screenshots/*.png from the widget itself, using the built-in
+# demo car (backend=demo: made-up data, no account or network for vehicle data).
+# Needs plasmoidviewer (plasma-sdk) and Qt's qml tool. Run from the repo root.
+set -e
+repo=$(pwd)
+work=$(mktemp -d)
+qml=$(command -v qml6 || command -v qml || echo /usr/lib/qt6/bin/qml)
+trap 'rm -rf "$work"' EXIT
+mkdir -p "$repo/docs/screenshots"
+
+for pair in 0:overview 1:climate 2:schedule 3:history 4:map; do
+    tab=${pair%%:*}; name=${pair#*:}
+    rm -rf "$work/pkg"; cp -r "$repo/package" "$work/pkg"
+    # demo data, a configured car picture, and open on this tab
+    sed -i -e 's#<entry name="backend" type="String"><default>[^<]*<#<entry name="backend" type="String"><default>demo<#' \
+           -e 's#<entry name="paintCode" type="String"><default>[^<]*<#<entry name="paintCode" type="String"><default>PPSW<#' \
+           -e 's#<entry name="trimCode" type="String"><default>[^<]*<#<entry name="trimCode" type="String"><default>MTY48<#' \
+           -e 's#<entry name="wheelCode" type="String"><default>[^<]*<#<entry name="wheelCode" type="String"><default>WY19P<#' \
+           -e 's#<entry name="interiorCode" type="String"><default>[^<]*<#<entry name="interiorCode" type="String"><default>IPB7<#' \
+           "$work/pkg/contents/config/main.xml"
+    # Open on this tab, paint the popup background, and save an image after 9 s.
+    python3 - "$work/pkg/contents/ui/FullView.qml" "$tab" "$work/raw.png" <<'PY'
+import sys
+p, tab, out = sys.argv[1:4]
+s = open(p).read()
+s = s.replace("            id: tabs\n", "            id: tabs\n            currentIndex: %s\n" % tab, 1)
+s = s.replace("    // ---------- not connected states ----------",
+    "    Rectangle { anchors.fill: parent; z: -1; color: Kirigami.Theme.backgroundColor }\n"
+    "    Timer { running: true; interval: 9000; onTriggered: full.grabToImage(r => r.saveToFile(\"%s\")) }\n"
+    "    // ---------- not connected states ----------" % out, 1)
+open(p, "w").write(s)
+PY
+    rm -f "$work/raw.png"
+    plasmoidviewer -a "$work/pkg" -f application -s 470x720 >/dev/null 2>&1 &
+    pid=$!
+    sleep 12
+    kill $pid 2>/dev/null || true
+    [ -s "$work/raw.png" ] || { echo "no image for $name" >&2; exit 1; }
+    QT_QPA_PLATFORM=offscreen "$qml" "$repo/tools/frame.qml" -- "$work/raw.png" "$repo/docs/screenshots/$name.png" >/dev/null 2>&1
+    echo "docs/screenshots/$name.png"
+done

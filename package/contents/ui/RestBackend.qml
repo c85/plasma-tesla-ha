@@ -1,4 +1,5 @@
 import QtQuick
+import "DemoData.js" as Demo
 
 // Polls a cloud Tesla service (Tessie or Teslemetry) and translates its
 // Fleet-API-style vehicle data into Home Assistant-shaped entities
@@ -8,7 +9,7 @@ import QtQuick
 Item {
     id: rest
 
-    property string service: ""        // "tessie" | "teslemetry"
+    property string service: ""        // "tessie" | "teslemetry" | "demo" (made-up car, no network)
     property string token: ""
     property string vin: ""            // configured VIN; empty = first vehicle on the account
     property string prefix: "car"      // synthetic entity prefix
@@ -29,6 +30,7 @@ Item {
     function start() {
         stop()
         if (!token) return
+        if (service === "demo") { activeVin = "DEMO"; poll(); return }
         activeVin = vin
         if (activeVin) poll()
         else listVehicles()
@@ -67,9 +69,13 @@ Item {
     // Tesla Fleet API request for this car; both Tessie and Teslemetry accept these.
     function fleet(method, sub, body, cb) {
         if (!activeVin) { cb(0, null); return }
+        if (service === "demo") {
+            Qt.callLater(() => cb(200, { response: method === "GET" ? Demo.schedules() : { result: true, reason: "" } }))
+            return
+        }
         request(method, "/api/1/vehicles/" + activeVin + sub, body, cb)
     }
-    readonly property string serviceName: service === "tessie" ? "Tessie" : "Teslemetry"
+    readonly property string serviceName: service === "tessie" ? "Tessie" : service === "demo" ? "Demo" : "Teslemetry"
 
     function listVehicles() {
         const path = service === "tessie" ? "/vehicles" : "/api/1/vehicles"
@@ -100,6 +106,15 @@ Item {
     }
     function poll() {
         if (!activeVin) return
+        if (service === "demo") {
+            raw = Demo.vehicle(Date.now())
+            online = true
+            displayName = raw.display_name
+            connected()
+            snapshot(translate(raw), Date.now() / 1000)
+            schedule()
+            return
+        }
         const path = service === "tessie"
             ? "/" + activeVin + "/state?use_cache=true"
             : "/api/1/vehicles/" + activeVin + "/vehicle_data?use_cache=true&endpoints="
@@ -149,6 +164,7 @@ Item {
         const nowS = Date.now() / 1000
         const iso = min => min === undefined || min === null ? null : new Date((nowS + min * 60) * 1000).toISOString()
         const name = displayName || "Tesla"
+        const hLat = service === "demo" ? Demo.HOME.lat : homeLat, hLon = service === "demo" ? Demo.HOME.lon : homeLon
 
         let e = {}
         const put = (domain, key, s, a) => {
@@ -244,12 +260,12 @@ Item {
         num("state_of_charge_at_arrival", routing ? dr.active_route_energy_at_arrival : null, "%")
         num("traffic_delay", routing ? dr.active_route_traffic_minutes_delay : null, "min")
         if (dr.latitude !== undefined && dr.latitude !== null) {
-            const home = !isNaN(homeLat) && distance(dr.latitude, dr.longitude, homeLat, homeLon) < 150
+            const home = !isNaN(hLat) && distance(dr.latitude, dr.longitude, hLat, hLon) < 150
             put("device_tracker", "location", home ? "home" : "not_home", { latitude: dr.latitude, longitude: dr.longitude })
         }
         if (routing && dr.active_route_latitude !== undefined)
             put("device_tracker", "route", "not_home", { latitude: dr.active_route_latitude, longitude: dr.active_route_longitude })
-        if (!isNaN(homeLat)) e["zone.home"] = { s: "0", a: { latitude: homeLat, longitude: homeLon } }
+        if (!isNaN(hLat)) e["zone.home"] = { s: "0", a: { latitude: hLat, longitude: hLon } }
         return e
     }
     function distance(la1, lo1, la2, lo2) {
@@ -313,6 +329,7 @@ Item {
     function command(domain, svc, key, data, done) {
         const c = translateCommand(domain, svc, key, data || {})
         if (!c) { done(false, i18n("Not supported by %1", serviceName)); return }
+        if (service === "demo") { Qt.callLater(() => done(true, "")); return }
         const finish = (status, d) => {
             const okResult = service === "tessie"
                 ? status === 200 && d && d.result !== false

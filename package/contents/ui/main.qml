@@ -5,6 +5,7 @@ import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.plasma5support as P5Support
+import "DemoData.js" as Demo
 
 PlasmoidItem {
     id: root
@@ -14,7 +15,7 @@ PlasmoidItem {
     // Data source: Home Assistant (websocket) or a cloud service (REST, see RestBackend).
     readonly property string backend: Plasmoid.configuration.backend || "ha"
     readonly property bool isHA: backend === "ha"
-    readonly property string sourceName: isHA ? "Home Assistant" : backend === "tessie" ? "Tessie" : "Teslemetry"
+    readonly property string sourceName: isHA ? "Home Assistant" : backend === "tessie" ? "Tessie" : backend === "demo" ? "Demo" : "Teslemetry"
     // HA entity prefix: configured, else found automatically. Cloud sources use a fixed one.
     property string detectedPrefix: ""
     readonly property string prefix: isHA ? (Plasmoid.configuration.vehiclePrefix || detectedPrefix) : "car"
@@ -330,6 +331,7 @@ PlasmoidItem {
             lastError = i18n("Set your Home Assistant URL in the widget settings")
             return
         }
+        if (backend === "demo") { token = "demo"; connect(); return }      // made-up car, no account
         const svc = shq(Plasmoid.configuration.secretService || "plasma-tesla-ha")
         let cmd = "secret-tool lookup service " + svc + " backend " + shq(backend)
         if (isHA) cmd += " || secret-tool lookup service " + svc
@@ -557,6 +559,7 @@ PlasmoidItem {
     readonly property string histFile: cacheDir ? cacheDir + "/history-" + backend + ".jsonl" : ""
     function readLocalHistory() {
         if (isHA || !histFile) return
+        if (backend === "demo") { localHist = Demo.history(Date.now() / 1000); loadHistory(); return }
         exec.run("tail -n 50000 " + shq(histFile) + " 2>/dev/null", (code, out) => {
             let h = []
             for (const line of out.split("\n")) { try { const r = JSON.parse(line); if (r && r.t) h.push(r) } catch (e) {} }
@@ -566,7 +569,7 @@ PlasmoidItem {
     }
     onHistFileChanged: { localHist = []; readLocalHistory() }
     function recordHistory() {
-        if (isHA || !histFile || isNaN(battery)) return
+        if (isHA || backend === "demo" || !histFile || isNaN(battery)) return
         const t = Math.round(Date.now() / 1000), last = localHist.length ? localHist[localHist.length - 1] : null
         if (last && last.b === battery && last.c === chargingState && t - last.t < 900) return
         const rec = { t: t, b: battery, c: chargingState }
