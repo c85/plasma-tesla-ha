@@ -1,0 +1,14 @@
+{
+    "KPlugin": {
+        "Authors": [{ "Name": "c85" }],
+        "Category": "System Information",
+        "Description": "Live Tesla status from Home Assistant's Tesla Fleet integration",
+        "Icon": "car",
+        "Id": "com.c85.teslaha",
+        "License": "GPL-2.0+",
+        "Name": "Tesla (Home Assistant)",
+        "Version": "1.0.0"
+    },
+    "KPackageStructure": "Plasma/Applet",
+    "X-Plasma-API-Minimum-Version": "6.0"
+}
