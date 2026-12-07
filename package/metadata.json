@@ -1,13 +1,19 @@
 {
     "KPlugin": {
-        "Authors": [{ "Name": "c85" }],
+        "Authors": [
+            {
+                "Name": "c85"
+            }
+        ],
         "Category": "System Information",
         "Description": "Live Tesla status and controls from Home Assistant, Tessie or Teslemetry",
         "Icon": "car",
         "Id": "com.c85.teslaha",
         "License": "GPL-2.0+",
         "Name": "Tesla Status",
-        "Version": "2.1.1"
+        "Version": "2.1.2",
+        "Website": "https://github.com/c85/plasma-tesla-ha",
+        "BugReportUrl": "https://github.com/c85/plasma-tesla-ha/issues"
     },
     "KPackageStructure": "Plasma/Applet",
     "X-Plasma-API-Minimum-Version": "6.0"

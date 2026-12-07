@@ -95,7 +95,7 @@ PlasmoidItem {
             "time_to_arrival", "shift_state", "speed", "power", "odometer", "destination",
             "state_of_charge_at_arrival", "traffic_delay", "fast_charger_type", "driver_temperature_setting",
             "tire_pressure_front_left", "tire_pressure_front_right", "tire_pressure_rear_left", "tire_pressure_rear_right"]],
-        ["switch", ["sentry_mode", "defrost", "charge"]],
+        ["switch", ["sentry_mode", "defrost", "charge", "steering_wheel_heater"]],
         ["select", ["seat_heater_front_left", "seat_heater_front_right", "steering_wheel_heater"]],
         ["update", ["update"]],
         ["button", ["flash_lights", "honk_horn", "wake", "homelink"]]
@@ -210,7 +210,13 @@ PlasmoidItem {
     // ---------- charging cost ----------
     readonly property real energyAdded: num("sensor", "charge_energy_added")
     function costOf(kwh) { return isNaN(kwh) || !(rate > 0) ? NaN : kwh * rate }
-    function money(v) { return isNaN(v) ? "–" : "$" + v.toFixed(2) }
+    function money(v) { return isNaN(v) ? "–" : Number(v).toLocaleCurrencyString(Qt.locale()) }
+    readonly property string currency: Qt.locale().currencySymbol(Locale.CurrencySymbol) || "$"
+    // The hot-cabin threshold is stored in °F; compare in the car's unit.
+    readonly property real hotThreshold: {
+        const f = Plasmoid.configuration.hotCabinThreshold
+        return tempUnit === "°C" ? (f - 32) * 5 / 9 : f
+    }
     // The home rate only applies to charging at home, not Superchargers / elsewhere.
     readonly property bool costApplies: !fastCharging && atHome
     readonly property real sessionCost: costApplies ? costOf(energyAdded) : NaN
@@ -236,7 +242,7 @@ PlasmoidItem {
         return out
     }
     readonly property bool hotCabin: !isNaN(insideTemp) && !stale && !climateOn
-        && insideTemp >= Plasmoid.configuration.hotCabinThreshold
+        && insideTemp >= hotThreshold
     readonly property var warnings: {
         let w = openings.map(o => i18n("%1 open", o.label))
         if (hasData && bodyKnown && !locked && !userPresent) w.push(i18n("Unlocked with nobody inside"))
@@ -244,7 +250,7 @@ PlasmoidItem {
             const p = num("sensor", "tire_pressure_" + t)
             const u = unit("sensor", "tire_pressure_" + t)
             const flagged = isOn("binary_sensor", "tire_pressure_warning_" + t)
-            if (flagged || (!isNaN(p) && ((u === "psi" && p < 36) || (u === "bar" && p < 2.5))))
+            if (flagged || (!isNaN(p) && ((u === "psi" && p < 36) || (u === "bar" && p < 2.5) || (u === "kPa" && p < 250))))
                 w.push(i18n("Low tire pressure (%1)", t.replace("_", " ")))
         }
         if (hotCabin) w.push(i18n("Cabin is %1", Math.round(insideTemp) + tempUnit))
@@ -437,16 +443,46 @@ PlasmoidItem {
             }
         }
     }
-    Timer { id: retry; interval: 15000; onTriggered: root.connect() }
-    Timer { interval: 30000; running: true; repeat: true; onTriggered: root.now = Date.now() / 1000 }
+    // Closing a socket on purpose (reconnect) also reports Closed and starts this
+    // timer; only act if the connection really isn't up by then.
     Timer {
-        interval: 60000; running: root.connState === "live"; repeat: true
-        onTriggered: root.send({ type: "ping" }, null)
+        id: retry; interval: 15000
+        onTriggered: if (ws.status !== WebSocket.Open && ws.status !== WebSocket.Connecting) root.connect()
+    }
+    // Clock tick. A big jump between ticks means the computer was asleep: the
+    // websocket may be dead without either side knowing, so start over.
+    property real lastTick: Date.now() / 1000
+    Timer {
+        interval: 30000; running: true; repeat: true
+        onTriggered: {
+            const t = Date.now() / 1000
+            const slept = t - root.lastTick > 90
+            root.lastTick = t
+            root.now = t
+            if (slept) root.onWake()
+        }
+    }
+    function onWake() {
+        if (isHA) { if (connState !== "setup" && connState !== "notoken") resume() }
+        else rest.refreshSoon()
+    }
+    // Reconnect with the same token, keeping what's on screen until fresh data arrives.
+    function resume() { if (token) connect(); else loadToken() }
+    // Keepalive: HA answers every ping with a pong. No message for 2.5 minutes
+    // (network change, router restart...) means the connection is gone.
+    property real lastMsgAt: 0
+    Timer {
+        interval: 60000; running: root.isHA && root.connState === "live"; repeat: true
+        onTriggered: {
+            if (root.lastMsgAt && Date.now() / 1000 - root.lastMsgAt > 150) { root.lastError = i18n("Connection lost; reconnecting"); root.resume(); return }
+            root.send({ type: "ping" }, null)
+        }
     }
 
     function connect() {
         if (!token) { loadToken(); return }
         connState = "connecting"
+        lastMsgAt = 0
         if (isHA) {
             ws.active = false
             ws.active = true
@@ -472,6 +508,7 @@ PlasmoidItem {
         return obj.id
     }
     function onMessage(m) {
+        lastMsgAt = Date.now() / 1000
         switch (m.type) {
         case "auth_required":
             connState = "auth"
@@ -483,7 +520,8 @@ PlasmoidItem {
             ws.active = false
             break
         case "auth_ok":
-            st = ({})
+            // Keep current values on screen; the subscription's first event
+            // replaces them all. (reconnect() clears them when settings change.)
             if (prefix) subscribe()
             else detectVehicle()
             break
@@ -560,7 +598,11 @@ PlasmoidItem {
     function readLocalHistory() {
         if (isHA || !histFile) return
         if (backend === "demo") { localHist = Demo.history(Date.now() / 1000); loadHistory(); return }
-        exec.run("tail -n 50000 " + shq(histFile) + " 2>/dev/null", (code, out) => {
+        // Keep a year of records: rewrite the file without older ones, then read it.
+        const cutoff = Math.round(Date.now() / 1000 - 365 * 86400)
+        const prune = "[ -s " + shq(histFile) + " ] && awk -F'\"t\":' '{ split($2, a, \",\"); if (a[1] + 0 >= " + cutoff + ") print }' "
+            + shq(histFile) + " > " + shq(histFile + ".tmp") + " && mv " + shq(histFile + ".tmp") + " " + shq(histFile) + "; "
+        exec.run(prune + "tail -n 50000 " + shq(histFile) + " 2>/dev/null", (code, out) => {
             let h = []
             for (const line of out.split("\n")) { try { const r = JSON.parse(line); if (r && r.t) h.push(r) } catch (e) {} }
             localHist = h.concat(localHist)
@@ -710,7 +752,18 @@ PlasmoidItem {
         const lo = attr("climate", "climate", "min_temp") || 59, hi = attr("climate", "climate", "max_temp") || 82.5
         callService("climate", "set_temperature", eid("climate", "climate"), { temperature: Math.max(lo, Math.min(hi, t)) }, "temp")
     }
+    // Heaters are usually selects (off/low/medium/high). HA's Tessie integration
+    // has the steering wheel heater as an on/off switch instead.
+    function heaterLevel(key) {
+        if (has("select", key)) return sv("select", key)
+        if (has("switch", key)) return sv("switch", key)
+        return ""
+    }
     function cycleSelect(key) {
+        if (!has("select", key) && has("switch", key)) {
+            callService("switch", isOn("switch", key) ? "turn_off" : "turn_on", eid("switch", key), null, key)
+            return
+        }
         const opts = attr("select", key, "options") || ["off", "low", "medium", "high"]
         const i = opts.indexOf(sv("select", key))
         callService("select", "select_option", eid("select", key), { option: opts[(i + 1) % opts.length] }, key)
@@ -759,7 +812,7 @@ PlasmoidItem {
                    i18n("Cabin is %1 and climate is off.", Math.round(insideTemp) + tempUnit),
                    "temperature-high", [["cool", i18n("Cool it down")]],
                    key => { if (key === "cool") root.climateOnNow() })
-        } else if (!isNaN(insideTemp) && (climateOn || insideTemp < Plasmoid.configuration.hotCabinThreshold - 5)) {
+        } else if (!isNaN(insideTemp) && (climateOn || insideTemp < hotThreshold - (tempUnit === "°C" ? 3 : 5))) {
             hotNotified = false
         }
     }

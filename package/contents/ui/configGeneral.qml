@@ -245,7 +245,7 @@ KCM.SimpleKCM {
             from: 0; to: 2000; stepSize: 5; editable: true
             value: Math.round(realValue * 1000)
             onValueModified: realValue = value / 1000
-            textFromValue: (v, locale) => "$" + (v / 1000).toFixed(3) + "/kWh"
+            textFromValue: (v, locale) => (Qt.locale().currencySymbol(Locale.CurrencySymbol) || "$") + (v / 1000).toFixed(3) + "/kWh"
             valueFromText: (text, locale) => Math.round(parseFloat(text.replace(/[^0-9.]/g, "")) * 1000)
         }
         QQC2.SpinBox {
@@ -266,9 +266,13 @@ KCM.SimpleKCM {
             QQC2.SpinBox {
                 id: hotThreshold
                 enabled: notifyHot.checked
-                from: 20; to: 140; editable: true
-                textFromValue: (v, locale) => v + "°"
-                valueFromText: (text, locale) => parseInt(text)
+                // stored in °F; shown in both units
+                from: 80; to: 140; editable: true
+                textFromValue: (v, locale) => v + "°F / " + Math.round((v - 32) * 5 / 9) + "°C"
+                valueFromText: (text, locale) => {
+                    const n = parseFloat(text)
+                    return /c\s*$/i.test(text.trim()) && !/f/i.test(text) ? Math.round(n * 9 / 5 + 32) : Math.round(n)
+                }
             }
             QQC2.Label { text: i18n("with climate off") }
         }

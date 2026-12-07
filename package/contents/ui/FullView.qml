@@ -442,7 +442,7 @@ PlasmaExtras.Representation {
                     Layout.fillWidth: true
                     visible: root.hotCabin
                     type: Kirigami.MessageType.Error
-                    text: i18n("Cabin is above %1° with climate off.", Plasmoid.configuration.hotCabinThreshold)
+                    text: i18n("Cabin is above %1 with climate off.", Math.round(root.hotThreshold) + root.tempUnit)
                     actions: [Kirigami.Action { text: i18n("Cool it down"); icon.name: "temperature-normal"; onTriggered: root.climateOnNow() }]
                 }
 
@@ -477,8 +477,8 @@ PlasmaExtras.Representation {
                                 ["steering_wheel_heater", i18n("Wheel")]]
                         PlasmaComponents3.Button {
                             Layout.fillWidth: true
-                            visible: root.has("select", modelData[0])
-                            readonly property string level: root.sv("select", modelData[0])
+                            visible: root.has("select", modelData[0]) || root.has("switch", modelData[0])
+                            readonly property string level: root.heaterLevel(modelData[0])
                             text: modelData[1] + "\n" + (root.ok(level) ? full.cap(level) : "–")
                             checkable: true
                             checked: root.ok(level) && level !== "off"
@@ -527,7 +527,7 @@ PlasmaExtras.Representation {
                 HistoryGraph {
                     Layout.fillWidth: true
                     Layout.preferredHeight: Kirigami.Units.gridUnit * 10
-                    data: root.history
+                    series: root.history
                     hours: root.historyHours
                     limit: root.chargeLimit
                 }
@@ -562,7 +562,7 @@ PlasmaExtras.Representation {
                     PlasmaComponents3.Label { text: i18n("charging"); font: Kirigami.Theme.smallFont; color: full.dimText }
                     Item { Layout.fillWidth: true }
                     PlasmaComponents3.Label {
-                        text: i18n("Home rate $%1/kWh", Number(root.rate).toFixed(2))
+                        text: i18n("Home rate %1%2/kWh", root.currency, Number(root.rate).toFixed(2))
                         font: Kirigami.Theme.smallFont; color: full.dimText
                     }
                 }
@@ -599,8 +599,8 @@ PlasmaExtras.Representation {
                                 if (isNaN(root.lat)) return ""
                                 let s = root.lat.toFixed(5) + ", " + root.lon.toFixed(5)
                                 if (!root.atHome && !isNaN(root.homeDistance)) {
-                                    const mi = root.homeDistance / 1609.34
-                                    s += " · " + i18n("%1 mi from home", mi < 10 ? mi.toFixed(1) : Math.round(mi))
+                                    const km = root.rangeUnit === "km", d = root.homeDistance / (km ? 1000 : 1609.34)
+                                    s += " · " + i18n("%1 %2 from home", d < 10 ? d.toFixed(1) : Math.round(d), km ? "km" : "mi")
                                 }
                                 return s
                             }

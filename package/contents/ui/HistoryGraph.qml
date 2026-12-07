@@ -4,7 +4,7 @@ import org.kde.kirigami as Kirigami
 // Battery level over time with charging sessions shaded.
 Canvas {
     id: g
-    property var data: ({ battery: [], charging: [], from: 0, to: 0 })
+    property var series: ({ battery: [], charging: [], from: 0, to: 0 })
     property real limit: NaN
     property int hours: 24
     property color lineColor: Kirigami.Theme.highlightColor
@@ -15,10 +15,10 @@ Canvas {
     // hover readout
     property real hoverX: -1
     readonly property var hovered: {
-        if (hoverX < 0 || !data.battery.length) return null
-        const t = data.from + (hoverX - padL) / (width - padL - padR) * (data.to - data.from)
+        if (hoverX < 0 || !series.battery.length) return null
+        const t = series.from + (hoverX - padL) / (width - padL - padR) * (series.to - series.from)
         let best = null
-        for (const p of data.battery) { if (p.t <= t) best = p; else break }
+        for (const p of series.battery) { if (p.t <= t) best = p; else break }
         return best ? { t: t, v: best.v } : null
     }
     readonly property real padL: Kirigami.Units.gridUnit * 1.6
@@ -26,26 +26,26 @@ Canvas {
     readonly property real padT: Kirigami.Units.smallSpacing
     readonly property real padB: Kirigami.Units.gridUnit * 1.1
 
-    onDataChanged: requestPaint()
+    onSeriesChanged: requestPaint()
     onLimitChanged: requestPaint()
     onWidthChanged: requestPaint()
     onHeightChanged: requestPaint()
     onHoverXChanged: requestPaint()
 
-    function px(t) { return padL + (t - data.from) / (data.to - data.from) * (width - padL - padR) }
+    function px(t) { return padL + (t - series.from) / (series.to - series.from) * (width - padL - padR) }
     function py(v) { return padT + (1 - v / 100) * (height - padT - padB) }
 
     onPaint: {
         const ctx = getContext("2d")
         ctx.reset()
-        if (!data.to) return
+        if (!series.to) return
         const fontPx = Math.max(9, Kirigami.Theme.smallFont.pixelSize)
         ctx.font = fontPx + "px sans-serif"
         ctx.textBaseline = "middle"
 
         // charging spans
         ctx.fillStyle = Qt.rgba(chargeColor.r, chargeColor.g, chargeColor.b, 0.16)
-        for (const s of data.charging) {
+        for (const s of series.charging) {
             const x0 = px(s[0]), x1 = px(s[1])
             ctx.fillRect(x0, padT, Math.max(1, x1 - x0), height - padT - padB)
         }
@@ -73,7 +73,7 @@ Canvas {
         ctx.textAlign = "center"
         const ticks = hours <= 24 ? 4 : 7
         for (let i = 0; i <= ticks; i++) {
-            const t = data.from + (data.to - data.from) * i / ticks
+            const t = series.from + (series.to - series.from) * i / ticks
             const d = new Date(t * 1000)
             const label = hours <= 24 ? Qt.formatTime(d, "h ap").replace(" ", "") : Qt.formatDate(d, "ddd")
             let x = px(t)
@@ -82,7 +82,7 @@ Canvas {
         }
 
         // battery line (step-after, since values only change on update)
-        const pts = data.battery
+        const pts = series.battery
         if (pts.length) {
             ctx.beginPath()
             ctx.moveTo(px(pts[0].t), py(pts[0].v))
@@ -90,9 +90,9 @@ Canvas {
                 ctx.lineTo(px(pts[i].t), py(pts[i - 1].v))
                 ctx.lineTo(px(pts[i].t), py(pts[i].v))
             }
-            ctx.lineTo(px(data.to), py(pts[pts.length - 1].v))
+            ctx.lineTo(px(series.to), py(pts[pts.length - 1].v))
             // fill under
-            ctx.lineTo(px(data.to), py(0)); ctx.lineTo(px(pts[0].t), py(0)); ctx.closePath()
+            ctx.lineTo(px(series.to), py(0)); ctx.lineTo(px(pts[0].t), py(0)); ctx.closePath()
             const grad = ctx.createLinearGradient(0, padT, 0, height - padB)
             grad.addColorStop(0, Qt.rgba(lineColor.r, lineColor.g, lineColor.b, 0.30))
             grad.addColorStop(1, Qt.rgba(lineColor.r, lineColor.g, lineColor.b, 0.02))
@@ -105,7 +105,7 @@ Canvas {
                 ctx.lineTo(px(pts[i].t), py(pts[i - 1].v))
                 ctx.lineTo(px(pts[i].t), py(pts[i].v))
             }
-            ctx.lineTo(px(data.to), py(pts[pts.length - 1].v))
+            ctx.lineTo(px(series.to), py(pts[pts.length - 1].v))
             ctx.strokeStyle = lineColor
             ctx.lineWidth = 2
             ctx.stroke()
