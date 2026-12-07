@@ -13,6 +13,10 @@ PlasmoidItem {
     readonly property string haUrl: (Plasmoid.configuration.haUrl || "").replace(/\/+$/, "")
     readonly property string prefix: Plasmoid.configuration.vehiclePrefix || "my_car"
     readonly property string wsUrl: haUrl.replace(/^http/, "ws") + "/api/websocket"
+    readonly property real rate: Plasmoid.configuration.electricityRate
+    readonly property color paint: Plasmoid.configuration.paintColor || "#5f6266"
+    property string homeDir: ""
+    readonly property string cacheDir: homeDir ? homeDir + "/.cache/plasma-tesla-ha" : ""
 
     // ---------- connection state ----------
     property string token: ""
@@ -20,7 +24,7 @@ PlasmoidItem {
     property string lastError: ""
     property int msgId: 1
     property int subId: -1
-    property var pending: ({})             // id -> callback
+    property var pending: ({})             // id -> callback(success, resultOrError)
 
     // ---------- entity store ----------
     property var st: ({})                  // entity_id -> {s, a, lc, lu}
@@ -29,35 +33,51 @@ PlasmoidItem {
 
     // ---------- entity helpers (read rev so bindings refresh) ----------
     function eid(domain, key) { return domain + "." + prefix + "_" + key }
-    function ent(domain, key) { rev; return st[eid(domain, key)] }
+    // Live state if it's real; otherwise the last real value HA recorded (after an
+    // HA restart / integration reload Tesla entities stay "unknown" until the car
+    // wakes, which can be hours). Fallback entries carry fallback: true.
+    property var lastKnown: ({})           // entity_id -> {s, a, t}
+    function cur(id) {
+        const live = st[id]
+        if (live && ok(String(live.s))) return live
+        const lk = lastKnown[id]
+        if (!lk) return live
+        return { s: lk.s, a: Object.assign({}, live ? live.a : {}, lk.a), lc: lk.since || lk.t, lu: lk.t, fallback: true }
+    }
+    function ent(domain, key) { rev; return cur(eid(domain, key)) }
+    function liveState(domain, key) { rev; const e = st[eid(domain, key)]; return e ? String(e.s) : "" }
     function sv(domain, key) { const e = ent(domain, key); return e ? String(e.s) : "" }
     function ok(v) { return v !== "" && v !== "unknown" && v !== "unavailable" }
     function num(domain, key) { const v = sv(domain, key); return ok(v) ? Number(v) : NaN }
     function attr(domain, key, name) { const e = ent(domain, key); return e && e.a ? e.a[name] : undefined }
     function unit(domain, key) { return attr(domain, key, "unit_of_measurement") || "" }
     function isOn(domain, key) { return sv(domain, key) === "on" }
+    function has(domain, key) { return ent(domain, key) !== undefined }
 
     readonly property var watched: [
-        ["binary_sensor", ["status", "charge_cable", "user_present",
+        ["binary_sensor", ["status", "charge_cable", "user_present", "preconditioning",
             "front_driver_window", "front_passenger_window", "rear_driver_window", "rear_passenger_window",
-            "front_driver_door", "rear_driver_door", "front_passenger_door", "rear_passenger_door"]],
+            "front_driver_door", "rear_driver_door", "front_passenger_door", "rear_passenger_door",
+            "tire_pressure_warning_front_left", "tire_pressure_warning_front_right",
+            "tire_pressure_warning_rear_left", "tire_pressure_warning_rear_right"]],
         ["climate", ["climate"]],
         ["cover", ["windows", "charge_port_door", "frunk", "trunk"]],
         ["device_tracker", ["location", "route"]],
         ["lock", ["lock", "charge_cable_lock"]],
         ["number", ["charge_limit", "charge_current"]],
-        ["sensor", ["charging", "battery_level", "usable_battery_level", "charge_energy_added", "charger_power",
-            "charger_voltage", "charger_current", "charge_rate", "battery_range", "estimate_battery_range",
+        ["sensor", ["charging", "battery_level", "charge_energy_added", "charger_power",
+            "charger_voltage", "charger_current", "charge_rate", "battery_range",
             "inside_temperature", "outside_temperature", "distance_to_arrival", "time_to_full_charge",
-            "time_to_arrival", "shift_state", "speed", "power", "odometer",
+            "time_to_arrival", "shift_state", "speed", "power", "odometer", "destination",
+            "state_of_charge_at_arrival", "traffic_delay", "fast_charger_type", "driver_temperature_setting",
             "tire_pressure_front_left", "tire_pressure_front_right", "tire_pressure_rear_left", "tire_pressure_rear_right"]],
         ["switch", ["sentry_mode", "defrost", "charge"]],
         ["select", ["seat_heater_front_left", "seat_heater_front_right", "steering_wheel_heater"]],
         ["update", ["update"]],
-        ["button", ["flash_lights", "honk_horn", "wake"]]
+        ["button", ["flash_lights", "honk_horn", "wake", "homelink"]]
     ]
     function watchedIds() {
-        let out = []
+        let out = ["zone.home"]
         for (const [d, keys] of watched) for (const k of keys) out.push(eid(d, k))
         return out
     }
@@ -76,22 +96,59 @@ PlasmoidItem {
     readonly property string chargingState: sv("sensor", "charging")
     readonly property bool charging: chargingState === "charging" || chargingState === "starting"
     readonly property bool pluggedIn: isOn("binary_sensor", "charge_cable") || (ok(chargingState) && chargingState !== "disconnected")
-    readonly property bool awake: isOn("binary_sensor", "status")
-    readonly property string shift: sv("sensor", "shift_state")
-    readonly property bool driving: shift === "d" || shift === "r" || shift === "n" || shift === "D" || shift === "R" || shift === "N"
+    readonly property string fastCharger: sv("sensor", "fast_charger_type")
+    readonly property bool fastCharging: charging && ok(fastCharger) && !/^(<invalid>|none|mcsingle|)$/i.test(fastCharger)
+    readonly property string statusState: sv("binary_sensor", "status")
+    readonly property bool awake: statusState === "on"
+    readonly property bool asleep: statusState === "off"
+    // Tesla Fleet only refreshes vehicle data while the car is awake, so while it
+    // sleeps every value is as old as the moment it fell asleep.
+    readonly property bool usingCache: { const e = ent("sensor", "battery_level"); return !!(e && e.fallback) }
+    readonly property real dataAsOf: {
+        if (usingCache) {
+            // Data is as old as the moment the car last went to sleep, if known.
+            const z = lastKnown[eid("binary_sensor", "status")]
+            if (z && z.s === "off") return z.since
+            return ent("sensor", "battery_level").lu
+        }
+        const e = ent("binary_sensor", "status")
+        return asleep && e ? e.lc : 0
+    }
+    readonly property bool stale: usingCache || (dataAsOf > 0 && now - dataAsOf > 1800)
+    readonly property string shift: sv("sensor", "shift_state").toLowerCase()
+    readonly property bool driving: shift === "d" || shift === "r" || shift === "n"
     readonly property bool locked: sv("lock", "lock") === "locked"
     readonly property bool sentry: isOn("switch", "sentry_mode")
-    readonly property bool climateOn: ok(sv("climate", "climate")) && sv("climate", "climate") !== "off"
+    readonly property string climateState: sv("climate", "climate")
+    readonly property bool climateOn: ok(climateState) && climateState !== "off"
     readonly property string climatePreset: attr("climate", "climate", "preset_mode") || "off"
+    readonly property real targetTemp: { const t = attr("climate", "climate", "temperature"); return t === undefined || t === null ? NaN : Number(t) }
+    readonly property real insideTemp: num("sensor", "inside_temperature")
+    readonly property string tempUnit: unit("sensor", "inside_temperature") || "°F"
     readonly property bool userPresent: isOn("binary_sensor", "user_present")
+
+    // ---------- location ----------
+    readonly property real lat: { const v = attr("device_tracker", "location", "latitude"); return v === undefined || v === null ? NaN : v }
+    readonly property real lon: { const v = attr("device_tracker", "location", "longitude"); return v === undefined || v === null ? NaN : v }
     readonly property string locationState: sv("device_tracker", "location")
-    readonly property string locationLabel: {
-        if (!ok(locationState)) return ""
-        if (locationState === "home") return i18n("Home")
-        if (locationState === "not_home") return i18n("Away")
-        return locationState.charAt(0).toUpperCase() + locationState.slice(1)
-    }
     readonly property bool atHome: locationState === "home"
+    readonly property real homeDistance: {
+        rev
+        const z = st["zone.home"]
+        if (!z || !z.a || isNaN(lat)) return NaN
+        const R = 6371000, toR = Math.PI / 180
+        const dLat = (lat - z.a.latitude) * toR, dLon = (lon - z.a.longitude) * toR
+        const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat * toR) * Math.cos(z.a.latitude * toR) * Math.sin(dLon / 2) ** 2
+        return 2 * R * Math.asin(Math.sqrt(a))
+    }
+    readonly property bool nearHome: !isNaN(homeDistance) && homeDistance <= Plasmoid.configuration.homelinkRadius
+    property string streetName: ""
+    readonly property string locationLabel: {
+        if (!ok(locationState)) return streetName
+        if (locationState === "home") return i18n("Home")
+        if (locationState !== "not_home") return locationState.charAt(0).toUpperCase() + locationState.slice(1)
+        return streetName || i18n("Away")
+    }
 
     readonly property string activity: {
         if (!hasData) return ""
@@ -120,8 +177,21 @@ PlasmoidItem {
     }
     readonly property string statusLine: [activity, locationLabel, ago(activitySince)].filter(x => x).join(" · ")
 
+    // ---------- charging cost ----------
+    readonly property real energyAdded: num("sensor", "charge_energy_added")
+    function costOf(kwh) { return isNaN(kwh) || !(rate > 0) ? NaN : kwh * rate }
+    function money(v) { return isNaN(v) ? "–" : "$" + v.toFixed(2) }
+    // The home rate only applies to charging at home, not Superchargers / elsewhere.
+    readonly property bool costApplies: !fastCharging && atHome
+    readonly property real sessionCost: costApplies ? costOf(energyAdded) : NaN
+
+    // ---------- warnings ----------
+    // After an HA restart/reload the Tesla entities are "unknown" until the car next
+    // reports; covers then read as "open". Ignore open/close data until it's real.
+    readonly property bool bodyKnown: ok(liveState("lock", "lock"))
     readonly property var openings: {
         rev
+        if (!bodyKnown) return []
         const names = {
             front_driver_door: i18n("Driver door"), front_passenger_door: i18n("Passenger door"),
             rear_driver_door: i18n("Rear left door"), rear_passenger_door: i18n("Rear right door"),
@@ -135,29 +205,38 @@ PlasmoidItem {
         if (sv("cover", "charge_port_door") === "open" && !pluggedIn) out.push({ key: "charge_port", label: i18n("Charge port") })
         return out
     }
+    readonly property bool hotCabin: !isNaN(insideTemp) && !stale && !climateOn
+        && insideTemp >= Plasmoid.configuration.hotCabinThreshold
     readonly property var warnings: {
         let w = openings.map(o => i18n("%1 open", o.label))
-        if (hasData && ok(sv("lock", "lock")) && !locked && !userPresent) w.push(i18n("Unlocked with nobody inside"))
+        if (hasData && bodyKnown && !locked && !userPresent) w.push(i18n("Unlocked with nobody inside"))
         for (const t of ["front_left", "front_right", "rear_left", "rear_right"]) {
             const p = num("sensor", "tire_pressure_" + t)
             const u = unit("sensor", "tire_pressure_" + t)
-            if (!isNaN(p) && ((u === "psi" && p < 36) || (u === "bar" && p < 2.5)))
+            const flagged = isOn("binary_sensor", "tire_pressure_warning_" + t)
+            if (flagged || (!isNaN(p) && ((u === "psi" && p < 36) || (u === "bar" && p < 2.5))))
                 w.push(i18n("Low tire pressure (%1)", t.replace("_", " ")))
         }
+        if (hotCabin) w.push(i18n("Cabin is %1", Math.round(insideTemp) + tempUnit))
         return w
     }
 
     // ---------- plasmoid presentation ----------
     Plasmoid.icon: "car"
+    // On the desktop: no frame, just a drop shadow behind the text. Still
+    // switchable per instance in edit mode ("Show background").
+    Plasmoid.backgroundHints: PlasmaCore.Types.ShadowBackground | PlasmaCore.Types.ConfigurableBackground
     Plasmoid.status: warnings.length > 0 ? PlasmaCore.Types.NeedsAttentionStatus : PlasmaCore.Types.ActiveStatus
     toolTipMainText: carName
     toolTipSubText: {
         if (connState === "notoken") return i18n("No Home Assistant token found in the keyring")
         if (!hasData) return i18n("Connecting to Home Assistant…")
         let parts = [Math.round(battery) + "%"]
-        if (!isNaN(range)) parts.push(Math.round(range) + " " + rangeUnit)
+        if (!isNaN(range)) parts.push(fmtRange)
         if (statusLine) parts.push(statusLine)
-        return parts.join(" · ") + (warnings.length ? "\n⚠ " + warnings.join(", ") : "")
+        let s = parts.join(" · ")
+        if (stale) s += "\n" + i18n("Asleep · data from %1 ago", ago(dataAsOf))
+        return s + (warnings.length ? "\n⚠ " + warnings.join(", ") : "")
     }
     switchWidth: Kirigami.Units.gridUnit * 14
     switchHeight: Kirigami.Units.gridUnit * 14
@@ -178,12 +257,13 @@ PlasmoidItem {
         }
     ]
 
-    // ---------- token from Secret Service ----------
+    // ---------- shell helper (secret, notifications, network fetches) ----------
     P5Support.DataSource {
         id: exec
         engine: "executable"
         connectedSources: []
         property var handlers: ({})
+        property int seq: 0
         onNewData: (source, data) => {
             const h = handlers[source]
             delete handlers[source]
@@ -191,13 +271,15 @@ PlasmoidItem {
             if (h) h(data["exit code"], (data["stdout"] || "").trim(), data["stderr"] || "")
         }
         function run(cmd, cb) {
-            handlers[cmd] = cb
-            connectSource(cmd)
+            const c = cmd + " #" + (seq++)      // unique source name per call
+            handlers[c] = cb
+            connectSource(c)
         }
     }
     function shq(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'" }
     function loadToken() {
         connState = "init"
+        exec.run("printf %s \"$HOME\"", (code, out) => { root.homeDir = out })
         exec.run("secret-tool lookup service " + shq(Plasmoid.configuration.secretService || "plasma-tesla-ha"), (code, out) => {
             if (code === 0 && out.length > 20) {
                 token = out
@@ -209,8 +291,77 @@ PlasmoidItem {
             }
         })
     }
-    function notify(title, body, icon) {
-        exec.run("notify-send -a " + shq(carName) + " -i " + shq(icon || "car") + " " + shq(title) + " " + shq(body), null)
+    // actions: [[key, label], ...]; cb(key) runs if the user clicks one.
+    function notify(title, body, icon, actions, cb) {
+        let cmd = "notify-send -a " + shq(carName) + " -i " + shq(icon || "car")
+        if (actions && actions.length) {
+            for (const a of actions) cmd += " -A " + shq(a[0] + "=" + a[1])
+            cmd += " -u critical"
+        }
+        cmd += " " + shq(title) + " " + shq(body)
+        exec.run(cmd, (code, out) => { if (cb && out) cb(out) })
+    }
+
+    // ---------- reverse geocoding (OpenStreetMap Nominatim, throttled) ----------
+    property real geoLat: NaN
+    property real geoLon: NaN
+    Timer {
+        id: geoTimer
+        interval: 4000
+        onTriggered: {
+            if (isNaN(root.lat) || root.atHome) return
+            if (!isNaN(root.geoLat) && Math.abs(root.geoLat - root.lat) < 0.0015 && Math.abs(root.geoLon - root.lon) < 0.0015) return
+            root.geoLat = root.lat; root.geoLon = root.lon
+            const url = "https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=17&lat=" + root.lat + "&lon=" + root.lon
+            exec.run("curl -s -m 10 -A 'plasma-tesla-ha/1.1 (KDE Plasma widget)' " + root.shq(url), (code, out) => {
+                try {
+                    const d = JSON.parse(out), a = d.address || {}
+                    const place = d.name && d.name !== a.road ? d.name : ""
+                    const street = a.road || a.pedestrian || a.neighbourhood || ""
+                    const town = a.city || a.town || a.village || a.suburb || ""
+                    root.streetName = place || [street, town].filter(x => x).join(", ")
+                } catch (e) { root.streetName = "" }
+            })
+        }
+    }
+    onLatChanged: { geoTimer.restart(); mapTimer.restart() }
+    onLonChanged: { geoTimer.restart(); mapTimer.restart() }
+
+    // ---------- car render (Tesla configurator image, cached on disk) ----------
+    property string carImage: ""
+    function fetchCarImage() {
+        const c = Plasmoid.configuration
+        if (!cacheDir || !c.useRender || !c.paintCode) { carImage = ""; return }
+        const codes = [c.trimCode, c.paintCode, c.wheelCode, c.interiorCode].filter(x => x)
+        const file = cacheDir + "/render_my_" + codes.join("_") + ".png"
+        const url = "https://static-assets.tesla.com/configurator/compositor?context=design_studio_2&options="
+            + codes.map(x => "$" + x).join(",") + "&view=STUD_3QTR&model=my&size=1440&bkba_opt=1"
+        exec.run("mkdir -p " + shq(cacheDir) + " && { [ -s " + shq(file) + " ] || { curl -sfL -m 20 -A 'Mozilla/5.0 (plasma-tesla-ha)' -o "
+                 + shq(file + ".part") + " " + shq(url) + " && mv " + shq(file + ".part") + " " + shq(file) + "; }; }",
+                 (code) => { carImage = code === 0 ? "file://" + file : "" })
+    }
+
+    // ---------- map tiles (3x3 around the car, cached on disk) ----------
+    readonly property int mapZoom: 15
+    property var mapTiles: null            // {z, cx, cy, fx, fy, style, dir}
+    readonly property bool darkTheme: Kirigami.Theme.backgroundColor.hslLightness < 0.5
+    Timer {
+        id: mapTimer
+        interval: 1500
+        onTriggered: root.fetchMap()
+    }
+    onCacheDirChanged: { mapTimer.restart(); fetchCarImage() }
+    function fetchMap() {
+        if (isNaN(lat) || !cacheDir || !Plasmoid.configuration.showMap) return
+        const z = mapZoom, n = Math.pow(2, z), r = lat * Math.PI / 180
+        const fx = (lon + 180) / 360 * n
+        const fy = (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n
+        const cx = Math.floor(fx), cy = Math.floor(fy)
+        const style = "osm"
+        const script = Qt.resolvedUrl("../code/tiles.sh").toString().replace(/^file:\/\//, "")
+        exec.run("sh " + shq(script) + " " + shq(cacheDir + "/tiles") + " " + style + " " + z + " " + cx + " " + cy, (code, out) => {
+            if (code === 0) mapTiles = { z: z, cx: cx, cy: cy, fx: fx, fy: fy, style: style, dir: cacheDir + "/tiles" }
+        })
     }
 
     // ---------- Home Assistant websocket ----------
@@ -232,7 +383,6 @@ PlasmoidItem {
     }
     Timer { id: retry; interval: 15000; onTriggered: root.connect() }
     Timer { interval: 30000; running: true; repeat: true; onTriggered: root.now = Date.now() / 1000 }
-    // HA pings keep the socket honest; if it goes quiet for long, reconnect.
     Timer {
         interval: 60000; running: root.connState === "live"; repeat: true
         onTriggered: root.send({ type: "ping" }, null)
@@ -270,13 +420,15 @@ PlasmoidItem {
             subId = send({ type: "subscribe_entities", entity_ids: watchedIds() }, null)
             connState = "live"
             lastError = ""
+            loadHistory()
+            loadLastKnown()
             break
         case "event":
             if (m.id === subId) applyEvent(m.event)
             break
         case "result":
-            if (pending[m.id]) { pending[m.id](m.success, m.error); delete pending[m.id] }
-            if (!m.success && m.error) lastError = m.error.message || ""
+            if (pending[m.id]) { pending[m.id](m.success, m.success ? m.result : m.error); delete pending[m.id] }
+            else if (!m.success && m.error) lastError = m.error.message || ""
             break
         }
     }
@@ -303,6 +455,73 @@ PlasmoidItem {
         checkNotifications()
     }
 
+    // ---------- last known values (fallback while entities are unknown) ----------
+    function loadLastKnown() {
+        const start = new Date(Date.now() - 14 * 86400000).toISOString()
+        // Moment-to-moment values (speed, ETA, charger power…) must never be
+        // shown from the past, so they get no fallback.
+        const liveOnly = /_(speed|power|shift_state|time_to_arrival|time_to_full_charge|distance_to_arrival|destination|state_of_charge_at_arrival|traffic_delay|charger_power|charger_current|charger_voltage|charge_rate|fast_charger_type|preconditioning|user_present)$/
+        const ids = watchedIds().filter(id => id !== "zone.home" && !liveOnly.test(id))
+        // Entities whose useful data lives in attributes need the full history.
+        const withAttrs = ids.filter(id => /^(device_tracker|climate|select|update|number)\./.test(id))
+        const plain = ids.filter(id => withAttrs.indexOf(id) < 0)
+        const handle = (success, res) => {
+            if (!success || !res) return
+            let lk = Object.assign({}, lastKnown)
+            for (const id in res) {
+                const arr = res[id]
+                let best = null
+                for (let i = 0; i < arr.length; i++) {
+                    if (!ok(String(arr[i].s))) continue
+                    const t = arr[i].lu || arr[i].lc
+                    // since = start of the run of this value, skipping unknown gaps
+                    // (a reload re-records the same value; that isn't new data)
+                    const since = best && best.s === arr[i].s ? best.since : t
+                    best = { s: arr[i].s, a: arr[i].a || {}, t: t, since: since }
+                }
+                if (best) lk[id] = best
+            }
+            lastKnown = lk
+            rev++
+        }
+        send({ type: "history/history_during_period", start_time: start, entity_ids: withAttrs,
+               minimal_response: false, no_attributes: false, significant_changes_only: false }, handle)
+        send({ type: "history/history_during_period", start_time: start, entity_ids: plain,
+               minimal_response: true, no_attributes: true, significant_changes_only: false }, handle)
+    }
+
+    // ---------- history (battery graph) ----------
+    property var history: ({ battery: [], charging: [], from: 0, to: 0 })
+    property int historyHours: 24
+    property bool historyLoading: false
+    function loadHistory(hours) {
+        if (hours) historyHours = hours
+        if (connState !== "live") return
+        historyLoading = true
+        const to = Date.now() / 1000, from = to - historyHours * 3600
+        send({
+            type: "history/history_during_period",
+            start_time: new Date(from * 1000).toISOString(),
+            entity_ids: [eid("sensor", "battery_level"), eid("sensor", "charging")],
+            minimal_response: true, no_attributes: true, significant_changes_only: false
+        }, (success, res) => {
+            historyLoading = false
+            if (!success || !res) return
+            const pts = (res[eid("sensor", "battery_level")] || [])
+                .map(p => ({ t: Math.max(p.lu || p.lc, from), v: Number(p.s) })).filter(p => !isNaN(p.v))
+            let spans = [], startT = null
+            for (const p of (res[eid("sensor", "charging")] || [])) {
+                const t = Math.max(p.lu || p.lc, from)
+                const on = p.s === "charging" || p.s === "starting"
+                if (on && startT === null) startT = t
+                else if (!on && startT !== null) { spans.push([startT, t]); startT = null }
+            }
+            if (startT !== null) spans.push([startT, to])
+            history = { battery: pts, charging: spans, from: from, to: to }
+        })
+    }
+    Timer { interval: 600000; running: root.connState === "live"; repeat: true; onTriggered: root.loadHistory() }
+
     // ---------- actions ----------
     property string busy: ""
     function callService(domain, service, entity, data, label) {
@@ -316,9 +535,22 @@ PlasmoidItem {
     }
     function toggleLock() { callService("lock", locked ? "unlock" : "lock", eid("lock", "lock"), null, "lock") }
     function toggleClimate() { callService("climate", climateOn ? "turn_off" : "turn_on", eid("climate", "climate"), null, "climate") }
+    function climateOnNow() { callService("climate", "turn_on", eid("climate", "climate"), null, "climate") }
     function setPreset(p) { callService("climate", "set_preset_mode", eid("climate", "climate"), { preset_mode: p }, "climate") }
+    function setTemp(t) {
+        const lo = attr("climate", "climate", "min_temp") || 59, hi = attr("climate", "climate", "max_temp") || 82.5
+        callService("climate", "set_temperature", eid("climate", "climate"), { temperature: Math.max(lo, Math.min(hi, t)) }, "temp")
+    }
+    function cycleSelect(key) {
+        const opts = attr("select", key, "options") || ["off", "low", "medium", "high"]
+        const i = opts.indexOf(sv("select", key))
+        callService("select", "select_option", eid("select", key), { option: opts[(i + 1) % opts.length] }, key)
+    }
+    function toggleDefrost() { callService("switch", isOn("switch", "defrost") ? "turn_off" : "turn_on", eid("switch", "defrost"), null, "defrost") }
     function toggleSentry() { callService("switch", sentry ? "turn_off" : "turn_on", eid("switch", "sentry_mode"), null, "sentry") }
     function flashLights() { callService("button", "press", eid("button", "flash_lights"), null, "flash") }
+    function wake() { callService("button", "press", eid("button", "wake"), null, "wake") }
+    function homelink() { callService("button", "press", eid("button", "homelink"), null, "homelink") }
     function toggleChargePort() {
         callService("cover", sv("cover", "charge_port_door") === "open" ? "close_cover" : "open_cover", eid("cover", "charge_port_door"), null, "port")
     }
@@ -329,14 +561,18 @@ PlasmoidItem {
     property string prevCharging: ""
     property real openSince: 0
     property bool openNotified: false
+    property bool hotNotified: false
     function checkNotifications() {
         if (!hasData) return
         const cs = chargingState
         if (Plasmoid.configuration.notifyChargeDone && prevCharging === "charging" && cs !== "charging" && ok(cs)) {
+            const kwh = energyAdded
+            const cost = costApplies && !isNaN(costOf(kwh)) ? " · ≈ " + money(costOf(kwh)) : ""
+            const added = isNaN(kwh) ? "" : "\n" + i18n("Added %1 kWh", kwh.toFixed(1)) + cost
             if (cs === "complete")
-                notify(i18n("Charging complete"), i18n("%1 is at %2% (%3 %4)", carName, Math.round(battery), Math.round(range), rangeUnit), "battery-full-charging")
+                notify(i18n("Charging complete"), i18n("%1 is at %2% (%3)", carName, Math.round(battery), fmtRange) + added, "battery-full-charging")
             else if (battery < chargeLimit - 1)
-                notify(i18n("Charging stopped"), i18n("%1 stopped at %2% — limit is %3%", carName, Math.round(battery), Math.round(chargeLimit)), "battery-caution")
+                notify(i18n("Charging stopped"), i18n("%1 stopped at %2% — limit is %3%", carName, Math.round(battery), Math.round(chargeLimit)) + added, "battery-caution")
         }
         if (ok(cs)) prevCharging = cs
 
@@ -346,6 +582,16 @@ PlasmoidItem {
         } else {
             openSince = 0
             openNotified = false
+        }
+
+        if (hotCabin && Plasmoid.configuration.notifyHotCabin && !hotNotified) {
+            hotNotified = true
+            notify(i18n("%1 is hot inside", carName),
+                   i18n("Cabin is %1 and climate is off.", Math.round(insideTemp) + tempUnit),
+                   "temperature-high", [["cool", i18n("Cool it down")]],
+                   key => { if (key === "cool") root.climateOnNow() })
+        } else if (!isNaN(insideTemp) && (climateOn || insideTemp < Plasmoid.configuration.hotCabinThreshold - 5)) {
+            hotNotified = false
         }
     }
     Timer {
@@ -365,6 +611,11 @@ PlasmoidItem {
     Connections {
         target: Plasmoid.configuration
         function onSecretServiceChanged() { root.reconnect() }
+        function onShowMapChanged() { mapTimer.restart() }
+        function onUseRenderChanged() { root.fetchCarImage() }
+        function onPaintCodeChanged() { root.fetchCarImage() }
+        function onTrimCodeChanged() { root.fetchCarImage() }
+        function onWheelCodeChanged() { root.fetchCarImage() }
     }
 
     Component.onCompleted: loadToken()

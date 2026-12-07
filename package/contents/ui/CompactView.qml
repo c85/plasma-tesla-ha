@@ -83,7 +83,7 @@ MouseArea {
 
         PlasmaComponents3.Label {
             visible: !compact.vertical
-            text: !root.hasData ? "–"
+            text: !root.hasData || isNaN(root.battery) ? "–"
                 : Plasmoid.configuration.panelShowRange && !isNaN(root.range) ? Math.round(root.range) + " " + root.rangeUnit
                 : Math.round(root.battery) + "%"
             font.pixelSize: Math.max(Kirigami.Theme.smallFont.pixelSize, Math.min(compact.height * 0.45, Kirigami.Theme.defaultFont.pixelSize * 1.1))

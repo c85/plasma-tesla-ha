@@ -11,14 +11,24 @@ PlasmaExtras.Representation {
 
     Layout.minimumWidth: Kirigami.Units.gridUnit * 20
     Layout.preferredWidth: Kirigami.Units.gridUnit * 23
-    Layout.minimumHeight: Kirigami.Units.gridUnit * 24
+    Layout.minimumHeight: Kirigami.Units.gridUnit * 12
     Layout.preferredHeight: content.implicitHeight + Kirigami.Units.largeSpacing * 2
     collapseMarginsHint: true
 
-    property bool unlockArmed: false
-    Timer { id: disarm; interval: 4000; onTriggered: full.unlockArmed = false }
+    // Two-step confirmation for risky actions (unlock, wake, garage).
+    property string armed: ""
+    Timer { id: disarm; interval: 4000; onTriggered: full.armed = "" }
+    function confirm(key, needed) {
+        if (!needed || armed === key) { armed = ""; return true }
+        armed = key; disarm.restart(); return false
+    }
 
     function fmt(v, digits, u) { return isNaN(v) ? "–" : Number(v).toFixed(digits) + (u ? " " + u : "") }
+    function cap(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : "" }
+    readonly property color dimText: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, 0.65)
+
+    onExpandedChanged: if (expanded) root.loadHistory()
+    readonly property bool expanded: root.expanded
 
     // ---------- not connected states ----------
     PlasmaExtras.PlaceholderMessage {
@@ -41,7 +51,7 @@ PlasmaExtras.Representation {
         id: content
         visible: root.hasData
         anchors { left: parent.left; right: parent.right; top: parent.top; margins: Kirigami.Units.largeSpacing }
-        spacing: Kirigami.Units.largeSpacing
+        spacing: Kirigami.Units.smallSpacing * 2
 
         // ---------- header ----------
         RowLayout {
@@ -52,6 +62,7 @@ PlasmaExtras.Representation {
                 RowLayout {
                     Kirigami.Heading { level: 2; text: root.carName }
                     Rectangle {
+                        visible: root.awake || root.asleep || root.usingCache
                         Layout.preferredWidth: stateLbl.implicitWidth + Kirigami.Units.largeSpacing
                         Layout.preferredHeight: stateLbl.implicitHeight + 2
                         radius: height / 2
@@ -60,7 +71,10 @@ PlasmaExtras.Representation {
                         PlasmaComponents3.Label {
                             id: stateLbl
                             anchors.centerIn: parent
-                            text: root.awake ? i18n("Online") : i18n("Asleep")
+                            text: root.awake && !root.usingCache ? i18n("Online")
+                                : root.usingCache ? i18n("Last known · %1 old", root.ago(root.dataAsOf))
+                                : root.stale ? i18n("Asleep · data %1 old", root.ago(root.dataAsOf))
+                                : i18n("Asleep")
                             font: Kirigami.Theme.smallFont
                         }
                     }
@@ -68,15 +82,18 @@ PlasmaExtras.Representation {
                 PlasmaComponents3.Label {
                     Layout.fillWidth: true
                     text: root.statusLine
-                    opacity: 0.75
+                    color: full.dimText
                     elide: Text.ElideRight
                 }
             }
             PlasmaComponents3.ToolButton {
-                icon.name: "mark-location"
-                visible: root.attr("device_tracker", "location", "latitude") !== undefined
-                onClicked: Qt.openUrlExternally("https://www.google.com/maps?q=" + root.attr("device_tracker", "location", "latitude") + "," + root.attr("device_tracker", "location", "longitude"))
-                PlasmaComponents3.ToolTip { text: i18n("Show on map") }
+                visible: !root.awake && root.has("button", "wake")
+                icon.name: "system-run"
+                text: full.armed === "wake" ? i18n("Wake?") : ""
+                display: full.armed === "wake" ? QQC2.AbstractButton.TextBesideIcon : QQC2.AbstractButton.IconOnly
+                enabled: root.connState === "live" && root.busy !== "wake"
+                onClicked: if (full.confirm("wake", true)) root.wake()
+                PlasmaComponents3.ToolTip { text: i18n("Wake the car to refresh its data (click twice)") }
             }
             PlasmaComponents3.ToolButton {
                 icon.name: "configure"
@@ -85,212 +102,507 @@ PlasmaExtras.Representation {
             }
         }
 
-        // ---------- battery ring + car ----------
-        RowLayout {
+        PlasmaComponents3.TabBar {
+            id: tabs
             Layout.fillWidth: true
-            spacing: Kirigami.Units.largeSpacing
-
-            Item {
-                Layout.preferredWidth: Kirigami.Units.gridUnit * 9
-                Layout.preferredHeight: Kirigami.Units.gridUnit * 9
-                BatteryRing {
-                    anchors.fill: parent
-                    level: isNaN(root.battery) ? 0 : root.battery
-                    limit: root.chargeLimit
-                    charging: root.charging
-                }
-                ColumnLayout {
-                    anchors.centerIn: parent
-                    spacing: 0
-                    Kirigami.Heading {
-                        Layout.alignment: Qt.AlignHCenter
-                        level: 1
-                        text: isNaN(root.battery) ? "–" : Math.round(root.battery) + "%"
-                    }
-                    PlasmaComponents3.Label {
-                        Layout.alignment: Qt.AlignHCenter
-                        text: root.fmtRange
-                        opacity: 0.8
-                    }
-                    PlasmaComponents3.Label {
-                        Layout.alignment: Qt.AlignHCenter
-                        visible: !isNaN(root.chargeLimit)
-                        text: i18n("limit %1%", Math.round(root.chargeLimit))
-                        font: Kirigami.Theme.smallFont
-                        opacity: 0.6
-                    }
-                }
-            }
-
-            CarTopView {
-                Layout.fillWidth: true
-                Layout.preferredHeight: Kirigami.Units.gridUnit * 9
-                rev: root.rev
-                locked: root.locked
-                plugged: root.pluggedIn
-                charging: root.charging
-                open: {
-                    let o = {}
-                    for (const x of root.openings) o[x.key] = true
-                    return o
-                }
-                tires: {
-                    root.rev
-                    let t = {}
-                    const m = { fl: "front_left", fr: "front_right", rl: "rear_left", rr: "rear_right" }
-                    for (const k in m) {
-                        const v = root.num("sensor", "tire_pressure_" + m[k])
-                        if (!isNaN(v)) t[k] = v.toFixed(root.unit("sensor", "tire_pressure_" + m[k]) === "bar" ? 1 : 0)
-                    }
-                    return t
-                }
-            }
+            PlasmaComponents3.TabButton { text: i18n("Overview") }
+            PlasmaComponents3.TabButton { text: i18n("Climate") }
+            PlasmaComponents3.TabButton { text: i18n("History") }
+            PlasmaComponents3.TabButton { text: i18n("Map"); enabled: Plasmoid.configuration.showMap }
         }
 
-        // ---------- warnings ----------
-        Kirigami.InlineMessage {
+        StackLayout {
             Layout.fillWidth: true
-            visible: root.warnings.length > 0
-            type: Kirigami.MessageType.Warning
-            text: root.warnings.join(" · ")
-        }
+            currentIndex: tabs.currentIndex
 
-        // ---------- charging ----------
-        Kirigami.AbstractCard {
-            Layout.fillWidth: true
-            visible: root.pluggedIn
-            contentItem: GridLayout {
-                columns: 4
-                columnSpacing: Kirigami.Units.largeSpacing
-                rowSpacing: Kirigami.Units.smallSpacing
-                Kirigami.Icon { source: "battery-full-charging"; Layout.preferredWidth: Kirigami.Units.iconSizes.small; Layout.preferredHeight: Layout.preferredWidth }
-                PlasmaComponents3.Label {
-                    Layout.columnSpan: 3
-                    Layout.fillWidth: true
-                    font.bold: true
-                    text: {
-                        const s = root.chargingState
-                        const left = root.untilIso(root.sv("sensor", "time_to_full_charge"))
-                        if (root.charging) return i18n("Charging") + (left ? " · " + i18n("%1 left", left) : "")
-                        if (s === "complete") return i18n("Charge complete")
-                        if (s === "stopped") return i18n("Plugged in · stopped")
-                        if (s === "no_power") return i18n("Plugged in · no power")
-                        return i18n("Plugged in")
-                    }
-                }
-                StatLabel { label: i18n("Power"); value: full.fmt(root.num("sensor", "charger_power"), 1, "kW") }
-                StatLabel { label: i18n("Added"); value: full.fmt(root.num("sensor", "charge_energy_added"), 1, "kWh") }
-                StatLabel { label: i18n("Rate"); value: full.fmt(root.num("sensor", "charge_rate"), 0, root.unit("sensor", "charge_rate")) }
-                StatLabel { label: i18n("Current"); value: full.fmt(root.num("sensor", "charger_current"), 0, "A") + " · " + full.fmt(root.num("sensor", "charger_voltage"), 0, "V") }
-                RowLayout {
-                    Layout.columnSpan: 4
-                    Layout.fillWidth: true
-                    PlasmaComponents3.Label { text: i18n("Limit"); opacity: 0.7 }
-                    PlasmaComponents3.Slider {
-                        id: limitSlider
-                        Layout.fillWidth: true
-                        from: 50; to: 100; stepSize: 1
-                        value: isNaN(root.chargeLimit) ? 80 : root.chargeLimit
-                        onPressedChanged: if (!pressed && value !== root.chargeLimit) root.setChargeLimit(value)
-                    }
-                    PlasmaComponents3.Label { text: Math.round(limitSlider.value) + "%"; Layout.minimumWidth: Kirigami.Units.gridUnit * 2 }
-                    PlasmaComponents3.Button {
-                        text: root.charging ? i18n("Stop") : i18n("Start")
-                        icon.name: root.charging ? "media-playback-stop" : "media-playback-start"
-                        enabled: root.chargingState !== "disconnected" && root.chargingState !== "complete"
-                        onClicked: root.toggleCharging()
-                    }
-                }
-            }
-        }
-
-        // ---------- driving / navigation ----------
-        Kirigami.AbstractCard {
-            Layout.fillWidth: true
-            visible: root.driving || root.ok(root.sv("sensor", "time_to_arrival"))
-            contentItem: RowLayout {
+            // ======================= OVERVIEW =======================
+            ColumnLayout {
                 spacing: Kirigami.Units.largeSpacing
-                StatLabel { label: i18n("Speed"); value: full.fmt(root.num("sensor", "speed"), 0, root.unit("sensor", "speed")) }
-                StatLabel { label: i18n("Power"); value: full.fmt(root.num("sensor", "power"), 0, "kW") }
-                StatLabel { label: i18n("Arrival"); value: root.untilIso(root.sv("sensor", "time_to_arrival")) || "–" }
-                StatLabel { label: i18n("Distance"); value: full.fmt(root.num("sensor", "distance_to_arrival"), 0, root.unit("sensor", "distance_to_arrival")) }
-            }
-        }
 
-        // ---------- climate & stats ----------
-        GridLayout {
-            Layout.fillWidth: true
-            columns: 4
-            columnSpacing: Kirigami.Units.largeSpacing
-            StatLabel { label: i18n("Inside"); value: full.fmt(root.num("sensor", "inside_temperature"), 0, root.unit("sensor", "inside_temperature")) }
-            StatLabel { label: i18n("Outside"); value: full.fmt(root.num("sensor", "outside_temperature"), 0, root.unit("sensor", "outside_temperature")) }
-            StatLabel {
-                label: i18n("Climate")
-                value: !root.climateOn ? i18n("Off")
-                    : (root.climatePreset !== "off" ? root.climatePreset.charAt(0).toUpperCase() + root.climatePreset.slice(1) + " · " : "")
-                      + full.fmt(root.attr("climate", "climate", "temperature"), 0, "°")
-            }
-            StatLabel {
-                label: root.ok(root.sv("sensor", "odometer")) ? i18n("Odometer") : i18n("Sentry")
-                value: root.ok(root.sv("sensor", "odometer")) ? full.fmt(root.num("sensor", "odometer"), 0, root.unit("sensor", "odometer"))
-                    : (root.sentry ? i18n("On") : i18n("Off"))
-            }
-        }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Kirigami.Units.largeSpacing
+                    opacity: root.stale ? 0.7 : 1
 
-        // ---------- actions ----------
-        GridLayout {
-            Layout.fillWidth: true
-            columns: 3
-            columnSpacing: Kirigami.Units.smallSpacing
-            rowSpacing: Kirigami.Units.smallSpacing
-
-            ActionButton {
-                text: root.locked ? (full.unlockArmed ? i18n("Confirm unlock") : i18n("Unlock")) : i18n("Lock")
-                icon.name: root.locked ? "object-unlocked" : "object-locked"
-                checked: full.unlockArmed
-                busyKey: "lock"
-                onClicked: {
-                    if (root.locked && Plasmoid.configuration.confirmUnlock && !full.unlockArmed) {
-                        full.unlockArmed = true; disarm.restart(); return
+                    Item {
+                        Layout.preferredWidth: Kirigami.Units.gridUnit * 9
+                        Layout.preferredHeight: Kirigami.Units.gridUnit * 9
+                        BatteryRing {
+                            anchors.fill: parent
+                            level: isNaN(root.battery) ? 0 : root.battery
+                            limit: root.chargeLimit
+                            charging: root.charging
+                        }
+                        ColumnLayout {
+                            anchors.centerIn: parent
+                            spacing: 0
+                            Kirigami.Heading {
+                                Layout.alignment: Qt.AlignHCenter
+                                level: 1
+                                text: isNaN(root.battery) ? "–" : Math.round(root.battery) + "%"
+                            }
+                            PlasmaComponents3.Label { Layout.alignment: Qt.AlignHCenter; text: root.fmtRange; opacity: 0.8 }
+                            PlasmaComponents3.Label {
+                                Layout.alignment: Qt.AlignHCenter
+                                visible: !isNaN(root.chargeLimit)
+                                text: i18n("limit %1%", Math.round(root.chargeLimit))
+                                font: Kirigami.Theme.smallFont
+                                opacity: 0.6
+                            }
+                        }
                     }
-                    full.unlockArmed = false
-                    root.toggleLock()
+
+                    CarRender {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: Kirigami.Units.gridUnit * 9
+                        source: root.carImage
+                        rev: root.rev
+                        carColor: root.paint
+                        locked: root.locked
+                        known: root.bodyKnown
+                        plugged: root.pluggedIn
+                        charging: root.charging
+                        sentry: root.sentry
+                        openings: root.openings
+                        tireUnit: root.unit("sensor", "tire_pressure_front_left") || "psi"
+                        tireWarn: root.warnings.some(w => w.indexOf("tire") >= 0)
+                        tires: {
+                            root.rev
+                            let t = {}
+                            const m = { fl: "front_left", fr: "front_right", rl: "rear_left", rr: "rear_right" }
+                            for (const k in m) {
+                                const v = root.num("sensor", "tire_pressure_" + m[k])
+                                if (!isNaN(v)) t[k] = v.toFixed(root.unit("sensor", "tire_pressure_" + m[k]) === "bar" ? 1 : 0)
+                            }
+                            return t
+                        }
+                    }
+                }
+
+                Kirigami.InlineMessage {
+                    Layout.fillWidth: true
+                    visible: root.warnings.length > 0
+                    type: Kirigami.MessageType.Warning
+                    text: root.warnings.join(" · ")
+                    actions: root.hotCabin ? [coolAction] : []
+                    Kirigami.Action { id: coolAction; text: i18n("Cool it down"); icon.name: "temperature-normal"; onTriggered: root.climateOnNow() }
+                }
+
+                // charging
+                Kirigami.AbstractCard {
+                    Layout.fillWidth: true
+                    visible: root.pluggedIn
+                    contentItem: GridLayout {
+                        columns: 4
+                        columnSpacing: Kirigami.Units.largeSpacing
+                        rowSpacing: Kirigami.Units.smallSpacing
+                        Kirigami.Icon { source: "battery-full-charging"; Layout.preferredWidth: Kirigami.Units.iconSizes.small; Layout.preferredHeight: Layout.preferredWidth }
+                        PlasmaComponents3.Label {
+                            Layout.columnSpan: 3
+                            Layout.fillWidth: true
+                            font.bold: true
+                            elide: Text.ElideRight
+                            text: {
+                                const s = root.chargingState
+                                const left = root.untilIso(root.sv("sensor", "time_to_full_charge"))
+                                const fc = root.fastCharging ? " · " + root.fastCharger : ""
+                                if (root.charging) return i18n("Charging") + fc + (left ? " · " + i18n("%1 left", left) : "")
+                                if (s === "complete") return i18n("Charge complete")
+                                if (s === "stopped") return i18n("Plugged in · stopped")
+                                if (s === "no_power") return i18n("Plugged in · no power")
+                                return i18n("Plugged in")
+                            }
+                        }
+                        StatLabel { label: i18n("Power"); value: full.fmt(root.num("sensor", "charger_power"), 1, "kW") }
+                        StatLabel { label: i18n("Added"); value: full.fmt(root.energyAdded, 1, "kWh") }
+                        StatLabel {
+                            label: i18n("Cost")
+                            value: root.costApplies ? "≈ " + root.money(root.sessionCost) : root.fastCharging ? i18n("Billed by Tesla") : i18n("Away")
+                        }
+                        StatLabel { label: i18n("Rate"); value: full.fmt(root.num("sensor", "charge_rate"), 0, root.unit("sensor", "charge_rate")) }
+                        RowLayout {
+                            Layout.columnSpan: 4
+                            Layout.fillWidth: true
+                            PlasmaComponents3.Label { text: i18n("Limit"); opacity: 0.7 }
+                            PlasmaComponents3.Slider {
+                                id: limitSlider
+                                Layout.fillWidth: true
+                                // Full 0-100 track so the knob sits where the % is;
+                                // Tesla's minimum limit is 50, so it won't go below.
+                                from: 0; to: 100; stepSize: 1
+                                value: isNaN(root.chargeLimit) ? 80 : root.chargeLimit
+                                onMoved: if (value < 50) value = 50
+                                onPressedChanged: if (!pressed && value !== root.chargeLimit) root.setChargeLimit(value)
+                            }
+                            PlasmaComponents3.Label { text: Math.round(limitSlider.value) + "%"; Layout.minimumWidth: Kirigami.Units.gridUnit * 2 }
+                            PlasmaComponents3.Button {
+                                text: root.charging ? i18n("Stop") : i18n("Start")
+                                icon.name: root.charging ? "media-playback-stop" : "media-playback-start"
+                                enabled: root.chargingState !== "disconnected" && root.chargingState !== "complete"
+                                onClicked: root.toggleCharging()
+                            }
+                        }
+                    }
+                }
+
+                // driving / navigation
+                Kirigami.AbstractCard {
+                    Layout.fillWidth: true
+                    visible: root.driving || root.ok(root.sv("sensor", "time_to_arrival"))
+                    contentItem: ColumnLayout {
+                        PlasmaComponents3.Label {
+                            visible: root.ok(root.sv("sensor", "destination"))
+                            Layout.fillWidth: true
+                            elide: Text.ElideRight
+                            font.bold: true
+                            text: i18n("To %1", root.sv("sensor", "destination"))
+                        }
+                        RowLayout {
+                            spacing: Kirigami.Units.largeSpacing
+                            StatLabel { label: i18n("Speed"); value: full.fmt(root.num("sensor", "speed"), 0, root.unit("sensor", "speed")) }
+                            StatLabel { label: i18n("Power"); value: full.fmt(root.num("sensor", "power"), 0, "kW") }
+                            StatLabel { label: i18n("Arrival"); value: root.untilIso(root.sv("sensor", "time_to_arrival")) || "–" }
+                            StatLabel { label: i18n("On arrival"); value: full.fmt(root.num("sensor", "state_of_charge_at_arrival"), 0, "%") }
+                        }
+                    }
+                }
+
+                GridLayout {
+                    Layout.fillWidth: true
+                    columns: 4
+                    columnSpacing: Kirigami.Units.largeSpacing
+                    opacity: root.stale ? 0.7 : 1
+                    StatLabel { label: i18n("Inside"); value: full.fmt(root.insideTemp, 0, root.tempUnit) }
+                    StatLabel { label: i18n("Outside"); value: full.fmt(root.num("sensor", "outside_temperature"), 0, root.tempUnit) }
+                    StatLabel {
+                        label: i18n("Climate")
+                        value: !root.climateOn ? i18n("Off")
+                            : (root.climatePreset !== "off" ? full.cap(root.climatePreset) + " · " : "") + full.fmt(root.targetTemp, 0, "°")
+                    }
+                    StatLabel {
+                        label: root.has("sensor", "odometer") && root.ok(root.sv("sensor", "odometer")) ? i18n("Odometer") : i18n("Sentry")
+                        value: root.ok(root.sv("sensor", "odometer")) ? Number(root.num("sensor", "odometer")).toLocaleString(Qt.locale(), "f", 0) + " " + root.unit("sensor", "odometer")
+                            : (root.sentry ? i18n("On") : i18n("Off"))
+                    }
+                }
+
+                GridLayout {
+                    Layout.fillWidth: true
+                    columns: 3
+                    columnSpacing: Kirigami.Units.smallSpacing
+                    rowSpacing: Kirigami.Units.smallSpacing
+
+                    // Lock state known: one toggle. Unknown (car hasn't reported since
+                    // an HA reload): offer both, so the car is never uncontrollable.
+                    ActionButton {
+                        visible: root.bodyKnown
+                        text: root.locked ? (full.armed === "unlock" ? i18n("Confirm unlock") : i18n("Unlock")) : i18n("Lock")
+                        icon.name: root.locked ? "object-unlocked" : "object-locked"
+                        busyKey: "lock"
+                        onClicked: if (!root.locked || full.confirm("unlock", Plasmoid.configuration.confirmUnlock)) root.toggleLock()
+                    }
+                    ActionButton {
+                        visible: !root.bodyKnown
+                        text: i18n("Lock")
+                        icon.name: "object-locked"
+                        busyKey: "lock"
+                        onClicked: root.callService("lock", "lock", root.eid("lock", "lock"), null, "lock")
+                    }
+                    ActionButton {
+                        visible: !root.bodyKnown
+                        text: full.armed === "unlock" ? i18n("Confirm unlock") : i18n("Unlock")
+                        icon.name: "object-unlocked"
+                        busyKey: "lock"
+                        onClicked: if (full.confirm("unlock", Plasmoid.configuration.confirmUnlock))
+                                       root.callService("lock", "unlock", root.eid("lock", "lock"), null, "lock")
+                    }
+                    ActionButton {
+                        text: root.climateOn ? i18n("Climate off") : i18n("Climate on")
+                        icon.name: "temperature-normal"
+                        busyKey: "climate"
+                        onClicked: root.toggleClimate()
+                    }
+                    ActionButton {
+                        text: root.sentry ? i18n("Sentry off") : i18n("Sentry on")
+                        icon.name: "camera-video"
+                        busyKey: "sentry"
+                        onClicked: root.toggleSentry()
+                    }
+                    ActionButton {
+                        text: root.sv("cover", "charge_port_door") === "open" ? i18n("Close port") : i18n("Open port")
+                        icon.name: "battery-full-charging"
+                        busyKey: "port"
+                        onClicked: root.toggleChargePort()
+                    }
+                    // Frunk can only be opened remotely (it's closed by hand).
+                    ActionButton {
+                        readonly property bool isOpen: root.bodyKnown && root.sv("cover", "frunk") === "open"
+                        text: isOpen ? i18n("Frunk open") : full.armed === "frunk" ? i18n("Confirm frunk") : i18n("Open frunk")
+                        icon.name: "go-up"
+                        busyKey: "frunk"
+                        enabled: root.connState === "live" && root.busy !== "frunk" && !isOpen
+                        onClicked: if (full.confirm("frunk", true))
+                                       root.callService("cover", "open_cover", root.eid("cover", "frunk"), null, "frunk")
+                    }
+                    // Power liftgate: open and close. State unknown -> offer both.
+                    ActionButton {
+                        readonly property bool isOpen: root.bodyKnown && root.sv("cover", "trunk") === "open"
+                        visible: root.bodyKnown
+                        text: isOpen ? i18n("Close trunk") : full.armed === "trunk" ? i18n("Confirm trunk") : i18n("Open trunk")
+                        icon.name: isOpen ? "go-down" : "go-up"
+                        busyKey: "trunk"
+                        onClicked: {
+                            if (isOpen) root.callService("cover", "close_cover", root.eid("cover", "trunk"), null, "trunk")
+                            else if (full.confirm("trunk", true)) root.callService("cover", "open_cover", root.eid("cover", "trunk"), null, "trunk")
+                        }
+                    }
+                    ActionButton {
+                        visible: !root.bodyKnown
+                        text: full.armed === "trunk" ? i18n("Confirm trunk") : i18n("Open trunk")
+                        icon.name: "go-up"
+                        busyKey: "trunk"
+                        onClicked: if (full.confirm("trunk", true))
+                                       root.callService("cover", "open_cover", root.eid("cover", "trunk"), null, "trunk")
+                    }
+                    ActionButton {
+                        visible: !root.bodyKnown
+                        text: i18n("Close trunk")
+                        icon.name: "go-down"
+                        busyKey: "trunk"
+                        onClicked: root.callService("cover", "close_cover", root.eid("cover", "trunk"), null, "trunk")
+                    }
+                    ActionButton {
+                        text: i18n("Flash lights")
+                        icon.name: "flashlight-on"
+                        busyKey: "flash"
+                        onClicked: root.flashLights()
+                    }
+                    ActionButton {
+                        visible: root.nearHome && root.has("button", "homelink")
+                        text: full.armed === "garage" ? i18n("Confirm garage") : i18n("Garage")
+                        icon.name: "go-home"
+                        busyKey: "homelink"
+                        onClicked: if (full.confirm("garage", true)) root.homelink()
+                    }
                 }
             }
-            ActionButton {
-                text: root.climateOn ? i18n("Climate off") : i18n("Climate on")
-                icon.name: "temperature-normal"
-                checked: root.climateOn
-                busyKey: "climate"
-                onClicked: root.toggleClimate()
+
+            // ======================= CLIMATE =======================
+            ColumnLayout {
+                spacing: Kirigami.Units.largeSpacing
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Kirigami.Units.largeSpacing
+                    ColumnLayout {
+                        spacing: 0
+                        PlasmaComponents3.Label { text: i18n("Inside"); font: Kirigami.Theme.smallFont; color: full.dimText }
+                        Kirigami.Heading {
+                            level: 1
+                            text: full.fmt(root.insideTemp, 0, "") + "°"
+                            color: root.hotCabin ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.textColor
+                        }
+                        PlasmaComponents3.Label {
+                            text: i18n("Outside %1", full.fmt(root.num("sensor", "outside_temperature"), 0, "") + "°")
+                            color: full.dimText
+                        }
+                    }
+                    Item { Layout.fillWidth: true }
+                    PlasmaComponents3.ToolButton {
+                        icon.name: "list-remove"
+                        enabled: root.connState === "live" && !isNaN(root.targetTemp) && root.busy !== "temp"
+                        onClicked: root.setTemp(root.targetTemp - 1)
+                        PlasmaComponents3.ToolTip { text: i18n("Cooler") }
+                    }
+                    ColumnLayout {
+                        spacing: 0
+                        PlasmaComponents3.Label { Layout.alignment: Qt.AlignHCenter; text: i18n("Set to"); font: Kirigami.Theme.smallFont; color: full.dimText }
+                        Kirigami.Heading { Layout.alignment: Qt.AlignHCenter; level: 1; text: full.fmt(root.targetTemp, 0, "") + "°" }
+                    }
+                    PlasmaComponents3.ToolButton {
+                        icon.name: "list-add"
+                        enabled: root.connState === "live" && !isNaN(root.targetTemp) && root.busy !== "temp"
+                        onClicked: root.setTemp(root.targetTemp + 1)
+                        PlasmaComponents3.ToolTip { text: i18n("Warmer") }
+                    }
+                    PlasmaComponents3.Switch {
+                        checked: root.climateOn
+                        enabled: root.connState === "live" && root.busy !== "climate"
+                        onToggled: root.toggleClimate()
+                        PlasmaComponents3.ToolTip { text: root.climateOn ? i18n("Turn climate off") : i18n("Turn climate on") }
+                    }
+                }
+
+                Kirigami.InlineMessage {
+                    Layout.fillWidth: true
+                    visible: root.hotCabin
+                    type: Kirigami.MessageType.Error
+                    text: i18n("Cabin is above %1° with climate off.", Plasmoid.configuration.hotCabinThreshold)
+                    actions: [Kirigami.Action { text: i18n("Cool it down"); icon.name: "temperature-normal"; onTriggered: root.climateOnNow() }]
+                }
+
+                PlasmaComponents3.Label { text: i18n("Mode"); font: Kirigami.Theme.smallFont; color: full.dimText }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Kirigami.Units.smallSpacing
+                    Repeater {
+                        model: [["off", i18n("Normal"), "temperature-normal"], ["keep", i18n("Keep"), "chronometer"],
+                                ["dog", i18n("Dog"), "weather-clear-night"], ["camp", i18n("Camp"), "weather-few-clouds-night"]]
+                        PlasmaComponents3.Button {
+                            Layout.fillWidth: true
+                            visible: modelData[0] === "off" || (root.attr("climate", "climate", "preset_modes") || []).indexOf(modelData[0]) >= 0
+                            text: modelData[1]
+                            icon.name: modelData[2]
+                            checkable: true
+                            checked: root.climateOn && root.climatePreset === modelData[0]
+                            enabled: root.connState === "live" && root.busy !== "climate"
+                            onClicked: root.setPreset(modelData[0])
+                        }
+                    }
+                }
+
+                PlasmaComponents3.Label { text: i18n("Heaters"); font: Kirigami.Theme.smallFont; color: full.dimText }
+                GridLayout {
+                    Layout.fillWidth: true
+                    columns: 4
+                    columnSpacing: Kirigami.Units.smallSpacing
+                    rowSpacing: Kirigami.Units.smallSpacing
+                    Repeater {
+                        model: [["seat_heater_front_left", i18n("Driver seat")], ["seat_heater_front_right", i18n("Passenger")],
+                                ["steering_wheel_heater", i18n("Wheel")]]
+                        PlasmaComponents3.Button {
+                            Layout.fillWidth: true
+                            visible: root.has("select", modelData[0])
+                            readonly property string level: root.sv("select", modelData[0])
+                            text: modelData[1] + "\n" + (root.ok(level) ? full.cap(level) : "–")
+                            checkable: true
+                            checked: root.ok(level) && level !== "off"
+                            enabled: root.connState === "live" && root.busy !== modelData[0]
+                            onClicked: root.cycleSelect(modelData[0])
+                            PlasmaComponents3.ToolTip { text: i18n("Click to cycle off → low → medium → high") }
+                        }
+                    }
+                    PlasmaComponents3.Button {
+                        Layout.fillWidth: true
+                        text: i18n("Defrost") + "\n" + (root.isOn("switch", "defrost") ? i18n("On") : i18n("Off"))
+                        checkable: true
+                        checked: root.isOn("switch", "defrost")
+                        enabled: root.connState === "live" && root.busy !== "defrost"
+                        onClicked: root.toggleDefrost()
+                    }
+                }
+                PlasmaComponents3.Label {
+                    Layout.fillWidth: true
+                    visible: !root.awake
+                    wrapMode: Text.Wrap
+                    font: Kirigami.Theme.smallFont
+                    color: full.dimText
+                    text: i18n("The car is asleep; any climate command will wake it.")
+                }
             }
-            ActionButton {
-                text: i18n("Sentry")
-                icon.name: "camera-video"
-                checked: root.sentry
-                busyKey: "sentry"
-                onClicked: root.toggleSentry()
+
+            // ======================= HISTORY =======================
+            ColumnLayout {
+                spacing: Kirigami.Units.smallSpacing
+                RowLayout {
+                    Layout.fillWidth: true
+                    PlasmaComponents3.Label { text: i18n("Battery level"); font.bold: true; Layout.fillWidth: true }
+                    PlasmaComponents3.BusyIndicator {
+                        visible: root.historyLoading
+                        Layout.preferredHeight: Kirigami.Units.iconSizes.small; Layout.preferredWidth: Layout.preferredHeight
+                    }
+                    PlasmaComponents3.ToolButton { text: i18n("24 h"); checkable: true; checked: root.historyHours === 24; onClicked: root.loadHistory(24) }
+                    PlasmaComponents3.ToolButton { text: i18n("7 days"); checkable: true; checked: root.historyHours === 168; onClicked: root.loadHistory(168) }
+                }
+                HistoryGraph {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: Kirigami.Units.gridUnit * 10
+                    data: root.history
+                    hours: root.historyHours
+                    limit: root.chargeLimit
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Kirigami.Units.largeSpacing
+                    readonly property var pts: root.history.battery
+                    readonly property real used: {
+                        let u = 0
+                        for (let i = 1; i < pts.length; i++) if (pts[i].v < pts[i - 1].v) u += pts[i - 1].v - pts[i].v
+                        return u
+                    }
+                    readonly property real gained: {
+                        let g = 0
+                        for (let i = 1; i < pts.length; i++) if (pts[i].v > pts[i - 1].v) g += pts[i].v - pts[i - 1].v
+                        return g
+                    }
+                    StatLabel { label: i18n("Used"); value: Math.round(parent.used) + "%" }
+                    StatLabel { label: i18n("Charged"); value: Math.round(parent.gained) + "%" }
+                    StatLabel { label: i18n("Sessions"); value: String(root.history.charging.length) }
+                    StatLabel {
+                        label: i18n("Last session")
+                        value: isNaN(root.energyAdded) ? "–" : full.fmt(root.energyAdded, 1, "kWh") + (root.atHome ? " · " + root.money(root.costOf(root.energyAdded)) : "")
+                    }
+                }
+                RowLayout {
+                    spacing: Kirigami.Units.smallSpacing
+                    Rectangle {
+                        width: Kirigami.Units.gridUnit * 0.8; height: width * 0.6
+                        color: Qt.rgba(Kirigami.Theme.positiveTextColor.r, Kirigami.Theme.positiveTextColor.g, Kirigami.Theme.positiveTextColor.b, 0.3)
+                    }
+                    PlasmaComponents3.Label { text: i18n("charging"); font: Kirigami.Theme.smallFont; color: full.dimText }
+                    Item { Layout.fillWidth: true }
+                    PlasmaComponents3.Label {
+                        text: i18n("Home rate $%1/kWh", Number(root.rate).toFixed(2))
+                        font: Kirigami.Theme.smallFont; color: full.dimText
+                    }
+                }
             }
-            ActionButton {
-                text: i18n("Dog mode")
-                icon.name: "weather-clear-night"
-                checked: root.climatePreset === "dog"
-                busyKey: "climate"
-                visible: (root.attr("climate", "climate", "preset_modes") || []).indexOf("dog") >= 0
-                onClicked: root.setPreset(checked ? "off" : "dog")
-            }
-            ActionButton {
-                text: root.sv("cover", "charge_port_door") === "open" ? i18n("Close port") : i18n("Open port")
-                icon.name: "battery-full-charging"
-                busyKey: "port"
-                onClicked: root.toggleChargePort()
-            }
-            ActionButton {
-                text: i18n("Flash lights")
-                icon.name: "flashlight-on"
-                busyKey: "flash"
-                checkable: false
-                onClicked: root.flashLights()
+
+            // ======================= MAP =======================
+            ColumnLayout {
+                spacing: Kirigami.Units.smallSpacing
+                MapView {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: Kirigami.Units.gridUnit * 12
+                    tiles: root.mapTiles
+                    lat: root.lat
+                    lon: root.lon
+                    paint: root.paint
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    ColumnLayout {
+                        spacing: 0
+                        Layout.fillWidth: true
+                        PlasmaComponents3.Label {
+                            Layout.fillWidth: true
+                            font.bold: true
+                            elide: Text.ElideRight
+                            text: root.locationLabel || i18n("Unknown location")
+                        }
+                        PlasmaComponents3.Label {
+                            Layout.fillWidth: true
+                            elide: Text.ElideRight
+                            font: Kirigami.Theme.smallFont
+                            color: full.dimText
+                            text: {
+                                if (isNaN(root.lat)) return ""
+                                let s = root.lat.toFixed(5) + ", " + root.lon.toFixed(5)
+                                if (!root.atHome && !isNaN(root.homeDistance)) {
+                                    const mi = root.homeDistance / 1609.34
+                                    s += " · " + i18n("%1 mi from home", mi < 10 ? mi.toFixed(1) : Math.round(mi))
+                                }
+                                return s
+                            }
+                        }
+                    }
+                    PlasmaComponents3.Button {
+                        icon.name: "internet-services"
+                        text: i18n("Google Maps")
+                        enabled: !isNaN(root.lat)
+                        onClicked: Qt.openUrlExternally("https://www.google.com/maps?q=" + root.lat + "," + root.lon)
+                    }
+                }
             }
         }
 
@@ -313,6 +625,7 @@ PlasmaExtras.Representation {
             PlasmaComponents3.Label {
                 font: Kirigami.Theme.smallFont
                 text: {
+                    if (root.stale) return i18n("data from %1 ago", root.ago(root.dataAsOf))
                     root.rev
                     let t = 0
                     for (const id in root.st) if (id.indexOf("." + root.prefix + "_") > 0 && root.st[id].lu > t) t = root.st[id].lu
@@ -338,7 +651,6 @@ PlasmaExtras.Representation {
     component ActionButton: PlasmaComponents3.Button {
         property string busyKey
         Layout.fillWidth: true
-        checkable: false
         enabled: root.connState === "live" && root.busy !== busyKey
         display: QQC2.AbstractButton.TextBesideIcon
     }
