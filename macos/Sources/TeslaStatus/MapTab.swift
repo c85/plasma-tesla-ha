@@ -14,12 +14,8 @@ struct MapTab: View {
                     .frame(maxWidth: .infinity, minHeight: 220)
             } else {
                 Map(position: $position) {
-                    Annotation(s.carName, coordinate: car) {
-                        Image(systemName: "car.circle.fill")
-                            .font(.system(size: 28))
-                            .foregroundStyle(.white, Color(hex: s.paintColor))
-                            .shadow(radius: 2)
-                    }
+                    Marker(s.carName, systemImage: "car.fill", coordinate: car)
+                        .tint(Color(hex: s.paintColor))
                     if let h = s.home, !s.atHome {
                         Marker("Home", systemImage: "house.fill", coordinate: CLLocationCoordinate2D(latitude: h.lat, longitude: h.lon))
                     }

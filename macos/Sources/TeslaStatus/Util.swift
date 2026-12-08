@@ -38,7 +38,8 @@ func numStr(_ v: Double) -> String {
 
 func fmt(_ v: Double, _ digits: Int, _ unit: String = "") -> String {
     guard !v.isNaN else { return "–" }
-    let s = String(format: "%.\(digits)f", v)
+    let p = pow(10, Double(digits))
+    let s = String(format: "%.\(digits)f", (v * p).rounded() / p)
     return unit.isEmpty ? s : s + " " + unit
 }
 

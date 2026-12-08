@@ -135,7 +135,7 @@ private struct ChargingCard: View {
                 }
                 HStack(spacing: 8) {
                     Text("Limit").foregroundStyle(.secondary)
-                    Slider(value: $limit, in: 50...100, step: 1, onEditingChanged: { editing in
+                    Slider(value: Binding(get: { limit }, set: { limit = $0.rounded() }), in: 50...100, onEditingChanged: { editing in
                         dragging = editing
                         if !editing && limit != s.chargeLimit { s.setChargeLimit(limit) }
                     })

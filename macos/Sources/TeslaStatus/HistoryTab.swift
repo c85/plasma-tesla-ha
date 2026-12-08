@@ -43,6 +43,14 @@ struct HistoryTab: View {
                 AxisGridLine()
                 AxisValueLabel { if let n = v.as(Int.self) { Text("\(n)%") } }
             } }
+            .chartXAxis {
+                AxisMarks(values: .automatic(desiredCount: s.historyHours > 24 ? 7 : 4)) { _ in
+                    AxisGridLine()
+                    AxisValueLabel(format: s.historyHours > 24 ? .dateTime.weekday(.abbreviated) : .dateTime.hour(),
+                                   collisionResolution: .greedy)
+                }
+            }
+            .padding(.trailing, 6)
             .frame(height: 170)
 
             HStack {
