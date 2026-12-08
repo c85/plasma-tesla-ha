@@ -1,12 +1,12 @@
 #!/bin/sh
-# Build "Tesla Status.app" (universal: Apple silicon + Intel) and zip it.
+# Build "Tesla Status.app" (Apple silicon) and zip it.
 # Needs Xcode or the Xcode command line tools on macOS 14+.
 #   VERSION=2.2.0 macos/build.sh   ->   macos/build/TeslaStatus-macOS.zip
 set -eu
 cd "$(dirname "$0")"
 VERSION=${VERSION:-0.0.0}
-swift build -c release --arch arm64 --arch x86_64
-BIN="$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)/TeslaStatus"
+swift build -c release --arch arm64
+BIN="$(swift build -c release --arch arm64 --show-bin-path)/TeslaStatus"
 
 APP="build/Tesla Status.app"
 rm -rf build
@@ -29,6 +29,9 @@ fi
 
 # Ad-hoc signature: enough to run on Apple silicon. Not notarized, so the
 # first launch needs right-click > Open (see README).
+# Finder or iCloud Drive can tag the bundle with extended attributes, which
+# codesign refuses ("resource fork, Finder information... not allowed").
+xattr -cr "$APP"
 codesign --force --sign - "$APP"
 (cd build && ditto -c -k --keepParent "Tesla Status.app" TeslaStatus-macOS.zip)
 echo "built macos/build/TeslaStatus-macOS.zip"

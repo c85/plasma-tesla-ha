@@ -81,7 +81,7 @@ Then right-click your panel or desktop, choose **Add Widgets…** and add **Tesl
 
 ## macOS app
 
-A native menu bar app with the same tabs, data sources and schedules as the widget. It shows the battery in the menu bar; click it for the full panel. Needs macOS 14 (Sonoma) or later, on Apple silicon or Intel.
+A native menu bar app with the same tabs, data sources and schedules as the widget. It shows the battery in the menu bar; click it for the full panel. Needs macOS 14 (Sonoma) or later on an Apple silicon Mac (M1 or newer).
 
 <p align="center"><img src="docs/screenshots/macos-overview.png" alt="The Mac app's panel, Overview tab" width="420"></p>
 
