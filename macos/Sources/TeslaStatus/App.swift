@@ -11,10 +11,10 @@ struct TeslaStatusApp: App {
         if let i = args.firstIndex(of: "--render-icon"), i + 1 < args.count {
             exit(AppIcon.render(to: args[i + 1]) ? 0 : 1)
         }
-        if Preview.requested { Preview.prepare() } else { Notifier.shared.setup() }
+        if PreviewShot.requested { PreviewShot.prepare() } else { Notifier.shared.setup() }
         let store = Store()
         _store = State(initialValue: store)
-        if Preview.requested { Preview.run(store) }
+        if PreviewShot.requested { PreviewShot.run(store) }
     }
 
     var body: some Scene {
