@@ -1,3 +1,5 @@
 *.plasmoid
 *.part
 .cache/
+macos/.build/
+macos/build/
