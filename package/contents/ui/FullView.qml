@@ -240,7 +240,7 @@ PlasmaExtras.Representation {
                                 onPressedChanged: if (!pressed && value !== root.chargeLimit) root.setChargeLimit(value)
                             }
                             PlasmaComponents3.Label { text: Math.round(limitSlider.value) + "%"; Layout.minimumWidth: Kirigami.Units.gridUnit * 2 }
-                            PlasmaComponents3.Button {
+                            SoftButton {
                                 text: root.charging ? i18n("Stop") : i18n("Start")
                                 icon.name: root.charging ? "media-playback-stop" : "media-playback-start"
                                 enabled: root.chargingState !== "disconnected" && root.chargingState !== "complete"
@@ -453,7 +453,7 @@ PlasmaExtras.Representation {
                     Repeater {
                         model: [["off", i18n("Normal"), "temperature-normal"], ["keep", i18n("Keep"), "chronometer"],
                                 ["dog", i18n("Dog"), "weather-clear-night"], ["camp", i18n("Camp"), "weather-few-clouds-night"]]
-                        PlasmaComponents3.Button {
+                        SoftButton {
                             Layout.fillWidth: true
                             visible: modelData[0] === "off" || (root.attr("climate", "climate", "preset_modes") || []).indexOf(modelData[0]) >= 0
                             text: modelData[1]
@@ -475,7 +475,7 @@ PlasmaExtras.Representation {
                     Repeater {
                         model: [["seat_heater_front_left", i18n("Driver seat")], ["seat_heater_front_right", i18n("Passenger")],
                                 ["steering_wheel_heater", i18n("Wheel")]]
-                        PlasmaComponents3.Button {
+                        SoftButton {
                             Layout.fillWidth: true
                             visible: root.has("select", modelData[0]) || root.has("switch", modelData[0])
                             readonly property string level: root.heaterLevel(modelData[0])
@@ -487,7 +487,7 @@ PlasmaExtras.Representation {
                             PlasmaComponents3.ToolTip { text: i18n("Click to cycle off → low → medium → high") }
                         }
                     }
-                    PlasmaComponents3.Button {
+                    SoftButton {
                         Layout.fillWidth: true
                         text: i18n("Defrost") + "\n" + (root.isOn("switch", "defrost") ? i18n("On") : i18n("Off"))
                         checkable: true
@@ -606,7 +606,7 @@ PlasmaExtras.Representation {
                             }
                         }
                     }
-                    PlasmaComponents3.Button {
+                    SoftButton {
                         icon.name: "internet-services"
                         text: i18n("Google Maps")
                         enabled: !isNaN(root.lat)
@@ -658,7 +658,7 @@ PlasmaExtras.Representation {
         PlasmaComponents3.Label { text: value; elide: Text.ElideRight; Layout.fillWidth: true }
     }
 
-    component ActionButton: PlasmaComponents3.Button {
+    component ActionButton: SoftButton {
         property string busyKey
         Layout.fillWidth: true
         enabled: root.connState === "live" && root.busy !== busyKey
