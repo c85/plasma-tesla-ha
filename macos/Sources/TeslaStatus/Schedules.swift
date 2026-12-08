@@ -46,13 +46,13 @@ final class Schedules {
 
     init(store: Store) { self.store = store }
 
-    static let dayKeys = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"]
-    static let dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
-    static func daysList(_ bits: Int) -> [Int] { (0..<7).filter { bits & (1 << $0) != 0 } }
-    static func shiftDays(_ bits: Int, _ by: Int) -> Int {
+    nonisolated static let dayKeys = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"]
+    nonisolated static let dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+    nonisolated static func daysList(_ bits: Int) -> [Int] { (0..<7).filter { bits & (1 << $0) != 0 } }
+    nonisolated static func shiftDays(_ bits: Int, _ by: Int) -> Int {
         daysList(bits).reduce(0) { $0 | (1 << (($1 + by + 7) % 7)) }
     }
-    static func hhmmss(_ min: Int) -> String {
+    nonisolated static func hhmmss(_ min: Int) -> String {
         let m = ((min % 1440) + 1440) % 1440
         return String(format: "%02d:%02d:00", m / 60, m % 60)
     }
