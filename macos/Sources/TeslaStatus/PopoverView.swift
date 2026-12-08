@@ -8,7 +8,9 @@ enum Tab: String, CaseIterable, Identifiable {
 
 struct PopoverView: View {
     @Environment(Store.self) var s
-    @State var tab: Tab = .overview
+    @State var tab: Tab
+
+    init(tab: Tab = .overview) { _tab = State(initialValue: tab) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {

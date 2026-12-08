@@ -25,6 +25,22 @@ jobs:
         with:
           name: TeslaStatus-macOS
           path: macos/build/TeslaStatus-macOS.zip
+      - name: Preview pictures (demo car)
+        if: github.event_name != 'release'
+        continue-on-error: true
+        run: |
+          mkdir -p previews
+          app="macos/build/Tesla Status.app/Contents/MacOS/TeslaStatus"
+          for t in overview climate schedule history map; do
+            "$app" --preview "$t" --out "previews/$t.png" || echo "no preview for $t"
+            "$app" --preview "$t" --out "previews/$t-dark.png" --dark || echo "no dark preview for $t"
+          done
+          ls -l previews
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'release'
+        with:
+          name: previews
+          path: previews
       - name: Attach to the release
         if: github.event_name == 'release'
         env:
