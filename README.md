@@ -1,6 +1,6 @@
-# Tesla Status: a KDE Plasma widget
+# Tesla Status: a KDE Plasma widget and Mac menu bar app
 
-A Plasma 6 widget that shows your Tesla's battery, charging, climate, location and doors in the panel or on the desktop, with controls for lock, climate, charging, trunks and more.
+A Plasma 6 widget, and a [Mac menu bar app](#macos-app), that shows your Tesla's battery, charging, climate, location and doors in the panel or on the desktop, with controls for lock, climate, charging, trunks and more.
 
 <p align="center"><img src="docs/screenshots/overview.png" alt="Overview tab: battery ring, charging details, car picture and controls" width="420"></p>
 
@@ -79,6 +79,24 @@ To update later, run the same command with `-u` instead of `-i`.
 
 Then right-click your panel or desktop, choose **Add Widgets…** and add **Tesla Status**.
 
+## macOS app
+
+A native menu bar app with the same tabs, data sources and schedules as the widget. It shows the battery in the menu bar; click it for the full panel. Needs macOS 14 (Sonoma) or later, on Apple silicon or Intel.
+
+<p align="center"><img src="docs/screenshots/macos-overview.png" alt="The Mac app's panel, Overview tab" width="420"></p>
+
+1. Download `TeslaStatus-macOS.zip` from the [latest release](https://github.com/c85/plasma-tesla-ha/releases/latest), unzip it and move **Tesla Status** to your Applications folder.
+2. Open it. The app isn't notarized by Apple (that needs a paid developer account), so macOS blocks the first launch:
+   - **macOS 15 or later:** open **System Settings → Privacy & Security**, scroll down and click **Open Anyway** next to "Tesla Status".
+   - **macOS 14:** right-click the app, choose **Open**, then **Open** again.
+3. Click the car in the menu bar, then the gear → **Settings…**. Choose your data source and paste your token (see [Set up](#set-up)). The token is kept in your login keychain. To look around first, pick **Demo car**.
+
+After an update, macOS may ask whether Tesla Status can use its keychain item: choose **Always Allow**.
+
+Schedules made as Home Assistant automations are shared: the widget and the Mac app list and edit the same ones.
+
+To build it yourself, run `macos/build.sh` on a Mac with the Xcode command line tools.
+
 ## Set up
 
 Open the widget's settings (right-click → **Configure…**) and choose your data source.
@@ -144,6 +162,7 @@ You can find your codes in:
   - OpenStreetMap map tiles and Nominatim street-name lookups. These send the car's approximate position. Tiles are cached locally for 30 days. You can turn the map off in the settings.
   - Tesla's configurator images, only if you enable the car picture. No vehicle data is sent.
 - Battery history for Tessie and Teslemetry is kept locally in `~/.cache/plasma-tesla-ha/`.
+- The Mac app keeps its token in your login keychain, uses Apple Maps and Apple's geocoder instead of OpenStreetMap, and keeps battery history in `~/Library/Application Support/TeslaStatus/`.
 
 ## Development
 
