@@ -13,7 +13,7 @@ enum Pref {
         "paintCode": "", "trimCode": "", "wheelCode": "", "interiorCode": "",
         "menuShowRange": false, "showMap": true, "electricityRate": 0.15, "homelinkRadius": 300,
         "confirmUnlock": true, "notifyChargeDone": true, "notifyLeftOpen": true, "notifyHotCabin": true,
-        "hotCabinThreshold": 105,
+        "hotCabinThreshold": 105, "appearance": "system",
     ]
 
     static func str(_ k: String) -> String { (d.string(forKey: k) ?? "").trimmingCharacters(in: .whitespaces) }

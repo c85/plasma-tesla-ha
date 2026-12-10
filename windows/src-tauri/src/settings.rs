@@ -39,6 +39,8 @@ pub struct Settings {
     /// °F, whatever the car's units.
     pub hot_cabin_threshold: i32,
     pub autostart: bool,
+    /// "system" (follow Windows) | "light" | "dark": the panel's sun/moon button and Settings.
+    pub appearance: String,
 }
 
 impl Default for Settings {
@@ -69,6 +71,7 @@ impl Default for Settings {
             notify_driving: true,
             hot_cabin_threshold: 105,
             autostart: false,
+            appearance: "system".into(),
         }
     }
 }
@@ -118,6 +121,9 @@ impl Settings {
         self.currency = self.currency.trim().chars().take(4).collect();
         self.homelink_radius = self.homelink_radius.clamp(50, 2000);
         self.hot_cabin_threshold = self.hot_cabin_threshold.clamp(80, 140);
+        if !["system", "light", "dark"].contains(&self.appearance.as_str()) {
+            self.appearance = d.appearance;
+        }
         self
     }
 }
@@ -153,6 +159,7 @@ mod tests {
             electricity_rate: f64::NAN,
             homelink_radius: 5,
             hot_cabin_threshold: 500,
+            appearance: "purple".into(),
             ..Default::default()
         }
         .sanitized();
@@ -165,6 +172,7 @@ mod tests {
         assert_eq!(s.electricity_rate, 0.15);
         assert_eq!(s.homelink_radius, 50);
         assert_eq!(s.hot_cabin_threshold, 140);
+        assert_eq!(s.appearance, "system");
     }
 
     #[test]

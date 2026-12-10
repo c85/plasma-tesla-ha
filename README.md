@@ -63,6 +63,8 @@ It can get its data from any of these sources:
   - car left unlocked or open while away
   - hot cabin, with a "cool it down" button
 - **When the car is asleep:** the last known values are shown and marked as stale instead of going blank.
+- **Light and dark:** the sun/moon button next to Settings switches between them. Until you click it, the panel follows your system's setting; Settings can put it back.
+- **About:** the info button in the footer shows the version and who made it, with links to GitHub and LinkedIn.
 
 ### Mac
 

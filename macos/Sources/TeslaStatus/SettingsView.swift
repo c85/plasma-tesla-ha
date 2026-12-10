@@ -21,6 +21,7 @@ struct SettingsView: View {
     @AppStorage("interiorCode") var interiorCode = ""
     @AppStorage("menuShowRange") var menuShowRange = false
     @AppStorage("showMap") var showMap = true
+    @AppStorage("appearance") var appearance = "system"
     @AppStorage("electricityRate") var electricityRate = 0.15
     @AppStorage("confirmUnlock") var confirmUnlock = true
     @AppStorage("notifyChargeDone") var notifyChargeDone = true
@@ -100,6 +101,11 @@ struct SettingsView: View {
             }
 
             Section("Display") {
+                Picker("Appearance", selection: $appearance) {
+                    Text("Same as the Mac").tag("system")
+                    Text("Light").tag("light")
+                    Text("Dark").tag("dark")
+                }
                 Toggle("Show range in the menu bar instead of percentage", isOn: $menuShowRange)
                 Toggle("Show the Map tab", isOn: $showMap)
                 TextField("Home electricity rate (per kWh)", value: $electricityRate, format: .number.precision(.fractionLength(2...3)))

@@ -100,8 +100,13 @@ final class Store {
         Notifier.shared.onAction = { [weak self] id in if id == "cool" { self?.climateOnNow() } }
 
         NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.prefsChanged() }
+            MainActor.assumeIsolated {
+                Store.applyAppearance()
+                self?.prefsChanged()
+            }
         }
+        // Not now: the Store is made while the app itself is still starting.
+        DispatchQueue.main.async { Store.applyAppearance() }
         // The Mac slept: the websocket may be dead without either side knowing.
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.onWake() }
@@ -119,6 +124,24 @@ final class Store {
     }
 
     // MARK: settings
+
+    /// Light or dark for the whole app (panel and Settings window), or the Mac's own setting.
+    static func applyAppearance() {
+        let a: NSAppearance? = switch Pref.str("appearance") {
+        case "light": NSAppearance(named: .aqua)
+        case "dark": NSAppearance(named: .darkAqua)
+        default: nil
+        }
+        // NSApp, not NSApplication.shared: this also runs while the app is being created
+        // (it registers defaults), when asking for the shared app would make a second one.
+        guard let app = NSApp else { return }
+        if app.appearance != a { app.appearance = a }
+    }
+    /// The sun/moon button: switch to the other one of light and dark from what's showing now.
+    func toggleAppearance(showingDark: Bool) {
+        Pref.d.set(showingDark ? "light" : "dark", forKey: "appearance")
+        Store.applyAppearance()
+    }
 
     private func readPrefs() {
         backend = Pref.backend

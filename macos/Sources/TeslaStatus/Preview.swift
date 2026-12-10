@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// `TeslaStatus --preview <tab> --out file.png [--dark] [--asleep]` shows the panel in a
+/// `TeslaStatus --preview <tab> --out file.png [--dark] [--asleep] [--about]` shows the panel in a
 /// window with the demo car, saves a picture of it and quits. Used by CI to
 /// check the layout on a real Mac and for README screenshots.
 enum PreviewShot {
@@ -29,7 +29,7 @@ enum PreviewShot {
         let out = arg("--out") ?? "preview.png"
         let dark = CommandLine.arguments.contains("--dark")
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-            let root = PopoverView(tab: tab)
+            let root = PopoverView(tab: tab, about: CommandLine.arguments.contains("--about"))
                 .environment(store)
                 .environment(store.schedules)
                 .background(Color(nsColor: .windowBackgroundColor))
