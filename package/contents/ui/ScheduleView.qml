@@ -300,7 +300,7 @@ ColumnLayout {
         }
         RowLayout {
             Layout.fillWidth: true
-            PlasmaComponents3.Button {
+            SoftButton {
                 text: view.confirmDelete ? i18n("Really delete?") : i18n("Delete")
                 icon.name: "edit-delete"
                 visible: view.editing && view.editing.id !== null
@@ -315,11 +315,11 @@ ColumnLayout {
                 visible: view.model.busyId !== ""
                 Layout.preferredWidth: Kirigami.Units.iconSizes.small; Layout.preferredHeight: width
             }
-            PlasmaComponents3.Button {
+            SoftButton {
                 text: i18n("Cancel")
                 onClicked: { view.editing = null; view.model.error = "" }
             }
-            PlasmaComponents3.Button {
+            SoftButton {
                 text: i18n("Save")
                 icon.name: "document-save"
                 enabled: {

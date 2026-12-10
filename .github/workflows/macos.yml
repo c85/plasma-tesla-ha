@@ -1,0 +1,48 @@
+name: macOS app
+
+on:
+  push:
+    paths: ["macos/**", ".github/workflows/macos.yml"]
+  pull_request:
+    paths: ["macos/**"]
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = release ]; then VERSION="${GITHUB_REF_NAME#v}"; else VERSION=0.0.0; fi
+          VERSION="$VERSION" macos/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TeslaStatus-macOS
+          path: macos/build/TeslaStatus-macOS.zip
+      - name: Preview pictures (demo car)
+        if: github.event_name != 'release'
+        continue-on-error: true
+        run: |
+          mkdir -p previews
+          app="macos/build/Tesla Status.app/Contents/MacOS/TeslaStatus"
+          for t in overview climate schedule history map; do
+            "$app" --preview "$t" --out "previews/$t.png" || echo "no preview for $t"
+            "$app" --preview "$t" --out "previews/$t-dark.png" --dark || echo "no dark preview for $t"
+          done
+          ls -l previews
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'release'
+        with:
+          name: previews
+          path: previews
+      - name: Attach to the release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" macos/build/TeslaStatus-macOS.zip --clobber
