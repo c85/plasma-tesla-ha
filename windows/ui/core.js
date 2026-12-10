@@ -26,7 +26,7 @@
     detectedPrefix: "",
     now: nowS(),
     expanded: false,              // panel open
-    busy: "",                     // label of the command in flight
+    busy: {},                     // labels of commands in flight (replaced, never changed in place)
     streetName: "",
     history: { battery: [], charging: [], from: 0, to: 0 },
     historyHours: 24,
@@ -323,13 +323,19 @@
   function failPending(why) {
     for (const id of Object.keys(pending)) settle(id, why);
   }
-  function send(obj, cb) {
+  // timeoutMs: the callback gets a failure if no answer has come by then.
+  function send(obj, cb, timeoutMs) {
     if (!haOpen) return -1;
     const id = (obj.id = msgId++);
     if (cb) pending[id] = cb;
+    if (cb && timeoutMs) setTimeout(() => settle(id, "No answer from Home Assistant"), timeoutMs);
     invoke("ha_send", { text: JSON.stringify(obj) }).catch((e) => settle(id, errMsg(e)));
     return id;
   }
+  // While Home Assistant stays unreachable the wait doubles, 15 s up to 5 min; a working
+  // connection (subscribe) or a settings change sets it back. Waking still retries at once.
+  const FIRST_RETRY_MS = 15000, MAX_RETRY_MS = 300000;
+  let retryMs = FIRST_RETRY_MS;
   const retry = timer(() => { if (isHA() && !haOpen && T.connState !== "connecting") connect(); });
   listen("ha", (e) => {
     const m = JSON.parse(e.payload);
@@ -340,7 +346,8 @@
         T.lastError = m.error || "Connection closed";
         T.connState = "error";
       }
-      retry.restart(15000);
+      retry.restart(retryMs);
+      retryMs = Math.min(retryMs * 2, MAX_RETRY_MS);
       changed();
       return;
     }
@@ -380,6 +387,7 @@
     changed();
   }
   function subscribe() {
+    retryMs = FIRST_RETRY_MS;
     firstEvent = true;
     subId = send({ type: "subscribe_entities", entity_ids: watchedIds() }, null);
     T.connState = "live";
@@ -550,14 +558,23 @@
   // ---------- Tessie / Teslemetry (the widget's RestBackend) ----------
   // Polls the service and translates its Fleet-API-style vehicle data into HA-shaped entities, so the
   // rest of the app doesn't care where the data came from. Commands arrive as HA service calls.
-  const rest = { activeVin: "", displayName: "", raw: null, online: false, gen: 0, seq: 0, applied: 0 };
+  const rest = { activeVin: "", displayName: "", raw: null, online: false, gen: 0, seq: 0, applied: 0,
+                 failMs: 60000, notBefore: 0, retryAfterMs: 0 };
   const restTimer = timer(() => restPoll());
   const serviceName = () => sourceName();
 
   function request(method, path, body, cb) {
     invoke("api", { method, path, body: body ?? null })
-      .then((r) => cb(r.status, r.data))
+      .then((r) => { rest.retryAfterMs = parseRetryAfter(r.retryAfter); cb(r.status, r.data); })
       .catch((e) => cb(-1, { message: errMsg(e) }));
+  }
+  // Retry-After (seconds or an HTTP date) as ms from now, or 0.
+  function parseRetryAfter(h) {
+    if (!h) return 0;
+    const s = Number(h);
+    if (!isNaN(s)) return Math.max(0, s * 1000);
+    const d = Date.parse(h);
+    return isNaN(d) ? 0 : Math.max(0, d - Date.now());
   }
   function httpError(status, data) {
     if (status === 0) return `Can't reach ${serviceName()}`;
@@ -600,18 +617,28 @@
     rest.gen++;
     rest.raw = null;
     rest.activeVin = "";
+    restSucceeded();
   }
   function listVehicles() {
     const tessie = backend() === "tessie";
     request("GET", tessie ? "/vehicles" : "/api/1/vehicles", null, current((status, data) => {
-      if (status !== 200 || !data) { restFailed(httpError(status, data), status === 401); return restRetry(); }
+      if (status !== 200 || !data) { restFailed(httpError(status, data), status === 401); return status === 401 ? undefined : restRetry(); }
       const list = tessie ? data.results || [] : data.response || [];
       if (!list.length) return restFailed(`No vehicles on this ${serviceName()} account`, true);
+      restSucceeded();
       rest.activeVin = list[0].vin;
       restPoll();
     }));
   }
-  const restRetry = () => restTimer.restart(60000);
+  // After a failed request, wait longer each time (1 min doubling up to 15 min) and never less
+  // than the server asked (Retry-After). refreshSoon doesn't ask sooner than that either.
+  function restRetry() {
+    const wait = Math.max(rest.failMs, rest.retryAfterMs);
+    rest.failMs = Math.min(rest.failMs * 2, 900000);
+    rest.notBefore = Date.now() + wait;
+    restTimer.restart(wait);
+  }
+  function restSucceeded() { rest.failMs = 60000; rest.notBefore = 0; }
   function restSchedule() {
     // Tessie serves its own cache and never wakes the car. Teslemetry's vehicle_data with
     // use_cache=true is free while its cache is fresh or the car sleeps, so poll gently and
@@ -641,6 +668,7 @@
       if (seq < rest.applied) return; // a newer poll already answered
       rest.applied = seq;
       if (status === 200 && data) {
+        restSucceeded();
         const d = tessie ? data : data.response;
         if (d) {
           rest.raw = d;
@@ -651,6 +679,7 @@
         }
         restSchedule();
       } else if (status === 408) {
+        restSucceeded();
         // Teslemetry: asleep and nothing cached. Keep showing what we have.
         rest.online = false;
         if (rest.raw) applySnapshot(translate(rest.raw), dataTime(rest.raw));
@@ -662,7 +691,7 @@
       }
     }));
   }
-  const refreshSoon = () => { if (rest.activeVin) restTimer.restart(5000); };
+  const refreshSoon = () => { if (rest.activeVin) restTimer.restart(Math.max(5000, rest.notBefore - Date.now())); };
   function dataTime(d) {
     const ts = (d.charge_state && d.charge_state.timestamp) || (d.vehicle_state && d.vehicle_state.timestamp) || (d.drive_state && d.drive_state.timestamp);
     return ts ? ts / 1000 : nowS();
@@ -890,6 +919,7 @@
     invoke("ha_close");
     haOpen = false;
     retry.stop();
+    retryMs = FIRST_RETRY_MS;
     restStop();
     T.st = {};
     T.lastKnown = {};
@@ -932,11 +962,18 @@
   setInterval(() => { if (T.cfg && T.connState === "live") loadHistory(); }, 600000);
 
   // ---------- actions ----------
+  T.isBusy = (label) => !!T.busy[label];
+  function setBusy(label, on) {
+    const b = Object.assign({}, T.busy);
+    if (on) b[label] = true; else delete b[label];
+    T.busy = b;
+  }
   T.callService = function (domain, service, entity, data, label) {
-    T.busy = label || service;
+    label = label || service;
+    setBusy(label, true);
     changed();
     const done = (success, message) => {
-      T.busy = "";
+      setBusy(label, false);
       changed();
       if (!success) notify("Command failed", message || service);
     };
@@ -946,7 +983,7 @@
     }
     const msg = { type: "call_service", domain, service, target: { entity_id: entity } };
     if (data) msg.service_data = data;
-    if (send(msg, (success, err) => done(success, err && err.message ? err.message : service)) < 0) done(false, "Not connected to Home Assistant");
+    if (send(msg, (success, err) => done(success, err && err.message ? err.message : service), 30000) < 0) done(false, "Not connected to Home Assistant");
   };
   const call = T.callService;
   T.toggleClimate = () => call("climate", T.model().climateOn ? "turn_off" : "turn_on", eid("climate", "climate"), null, "climate");

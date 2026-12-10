@@ -49,7 +49,7 @@
   const errMsg = (e) => (e && e.message) || String(e);
   // A command button: disabled while not connected or while its own command runs.
   function act(label, busyKey, onclick, extra = {}) {
-    return h("button", { class: "act", disabled: !live() || T.busy === busyKey, onclick, ...extra }, label);
+    return h("button", { class: "act", disabled: !live() || T.isBusy(busyKey), onclick, ...extra }, label);
   }
   const openUrl = (url) => invoke("open_url", { url }).catch(() => {});
 
@@ -94,7 +94,7 @@
         h("div", { class: "name" }, h("h1", null, m.carName), pill),
         h("div", { class: "sub ellipsis" }, m.statusLine)),
       !m.awake && T.has("button", "wake") && h("button", {
-        class: "ghost", disabled: !live() || T.busy === "wake", title: "Wake the car to refresh its data (click twice)",
+        class: "ghost", disabled: !live() || T.isBusy("wake"), title: "Wake the car to refresh its data (click twice)",
         onclick: () => { if (confirmed("wake", true)) T.wake(); },
       }, ui.armed === "wake" ? "Wake?" : "Wake"),
       h("button", { class: "ghost", title: "Settings", onclick: openSettings }, "Settings"));
@@ -182,7 +182,7 @@
       const limitVal = h("span", { class: "limitval" }, (isNaN(m.chargeLimit) ? 80 : Math.round(m.chargeLimit)) + "%");
       const slider = h("input", {
         type: "range", min: "0", max: "100", step: "1", "aria-label": "Charge limit",
-        value: String(isNaN(m.chargeLimit) ? 80 : m.chargeLimit), disabled: !live() || T.busy === "limit",
+        value: String(isNaN(m.chargeLimit) ? 80 : m.chargeLimit), disabled: !live() || T.isBusy("limit"),
         oninput: (e) => { if (+e.target.value < 50) e.target.value = 50; limitVal.textContent = e.target.value + "%"; },
         onchange: (e) => { if (+e.target.value !== m.chargeLimit) T.setChargeLimit(+e.target.value); },
       });
@@ -194,7 +194,7 @@
           stat("Cost", m.costApplies ? "≈ " + T.money(m.sessionCost) : m.fastCharging ? "Billed by Tesla" : "Away"),
           stat("Rate", fmt(T.num("sensor", "charge_rate"), 0, T.unit("sensor", "charge_rate")))),
         h("div", { class: "row" }, h("span", { class: "lbl" }, "Limit"), slider, limitVal,
-          h("button", { disabled: !live() || T.busy === "charge" || s === "disconnected" || s === "complete", onclick: () => T.toggleCharging() },
+          h("button", { disabled: !live() || T.isBusy("charge") || s === "disconnected" || s === "complete", onclick: () => T.toggleCharging() },
             m.charging ? "Stop" : "Start")));
     }
 
@@ -249,7 +249,7 @@
 
   // ---- climate ---------------------------------------------------------------------------------
   function climate(m) {
-    const tempBusy = !live() || isNaN(m.targetTemp) || T.busy === "temp";
+    const tempBusy = !live() || isNaN(m.targetTemp) || T.isBusy("temp");
     const presets = T.attr("climate", "climate", "preset_modes") || [];
     const heaters = [["seat_heater_front_left", "Driver seat"], ["seat_heater_front_right", "Passenger"], ["steering_wheel_heater", "Wheel"]]
       .filter(([k]) => T.has("select", k) || T.has("switch", k));
@@ -264,7 +264,7 @@
         h("div", { class: "center" }, h("div", { class: "lbl" }, "Set to"), h("div", { class: "big" }, fmt(m.targetTemp, 0, "") + "°")),
         h("button", { class: "round", disabled: tempBusy, title: "Warmer", "aria-label": "Warmer", onclick: () => T.setTemp(m.targetTemp + 1) }, "+"),
         h("label", { class: "switch", title: m.climateOn ? "Turn climate off" : "Turn climate on" },
-          h("input", { type: "checkbox", role: "switch", checked: m.climateOn, disabled: !live() || T.busy === "climate", onchange: () => T.toggleClimate(), "aria-label": "Climate" }),
+          h("input", { type: "checkbox", role: "switch", checked: m.climateOn, disabled: !live() || T.isBusy("climate"), onchange: () => T.toggleClimate(), "aria-label": "Climate" }),
           h("span", null))),
       m.hotCabin && h("div", { class: "msg bad" }, h("span", null, `Cabin is above ${Math.round(m.hotThreshold)}${m.tempUnit} with climate off.`),
         h("button", { onclick: () => T.climateOnNow() }, "Cool it down")),
@@ -272,18 +272,18 @@
       h("div", { class: "seg" }, [["off", "Normal"], ["keep", "Keep"], ["dog", "Pet"], ["camp", "Camp"]]
         .filter(([k]) => k === "off" || presets.indexOf(k) >= 0)
         .map(([k, label]) => h("button", {
-          "aria-pressed": String(m.climateOn && m.climatePreset === k), disabled: !live() || T.busy === "climate", onclick: () => T.setPreset(k),
+          "aria-pressed": String(m.climateOn && m.climatePreset === k), disabled: !live() || T.isBusy("climate"), onclick: () => T.setPreset(k),
         }, label))),
       h("div", { class: "lbl" }, "Heaters"),
       h("div", { class: "seg" },
         heaters.map(([k, label]) => {
           const level = T.heaterLevel(k);
           return h("button", {
-            "aria-pressed": String(T.ok(level) && level !== "off"), disabled: !live() || T.busy === k,
+            "aria-pressed": String(T.ok(level) && level !== "off"), disabled: !live() || T.isBusy(k),
             title: "Click to cycle off → low → medium → high", onclick: () => T.cycleSelect(k),
           }, label, h("br"), h("small", null, T.ok(level) ? T.cap(level) : "–"));
         }),
-        h("button", { "aria-pressed": String(defrost), disabled: !live() || T.busy === "defrost", onclick: () => T.toggleDefrost() },
+        h("button", { "aria-pressed": String(defrost), disabled: !live() || T.isBusy("defrost"), onclick: () => T.toggleDefrost() },
           "Defrost", h("br"), h("small", null, defrost ? "On" : "Off"))),
       !m.awake && h("p", { class: "note" }, "The car is asleep; any climate command will wake it."),
     ];

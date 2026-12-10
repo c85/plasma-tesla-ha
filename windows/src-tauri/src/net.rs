@@ -25,6 +25,9 @@ pub struct Reply {
     pub status: u16,
     /// Parsed JSON body, or null.
     pub data: Value,
+    /// The Retry-After header as sent (seconds or an HTTP date), for the panel's back-off.
+    #[serde(rename = "retryAfter")]
+    pub retry_after: Option<String>,
 }
 
 pub struct Net {
@@ -84,10 +87,15 @@ impl Net {
             rq = rq.json(&b);
         }
         Ok(match rq.send().await {
-            Err(_) => Reply { status: 0, data: Value::Null },
+            Err(_) => Reply { status: 0, data: Value::Null, retry_after: None },
             Ok(r) => {
                 let status = r.status().as_u16();
-                Reply { status, data: r.json().await.unwrap_or(Value::Null) }
+                let retry_after = r
+                    .headers()
+                    .get(reqwest::header::RETRY_AFTER)
+                    .and_then(|v| v.to_str().ok())
+                    .map(|v| v.trim().to_string());
+                Reply { status, data: r.json().await.unwrap_or(Value::Null), retry_after }
             }
         })
     }
