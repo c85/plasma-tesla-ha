@@ -45,7 +45,7 @@ struct SettingsView: View {
                 Text(sourceHelp).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
 
                 if backend == "ha" {
-                    TextField("Home Assistant URL", text: $haUrl, prompt: Text("http://homeassistant.local:8123"))
+                    TextField("Home Assistant URL", text: $haUrl, prompt: Text("https://homeassistant.example.ts.net"))
                 }
                 if backend != "demo" {
                     SecureField(tokenLabel, text: $tokenInput, prompt: Text("paste it here"))

@@ -130,7 +130,7 @@ Open the settings and choose your data source:
 ### Home Assistant
 1. In Home Assistant, open your profile → **Security** → **Long-lived access tokens** → **Create token**.
 2. In the settings:
-   1. Enter your Home Assistant URL, e.g. `https://homeassistant.example.ts.net` or `http://homeassistant.local:8123`. Use `https` if you can, so the token isn't sent in the clear.
+   1. Enter your Home Assistant URL, e.g. `https://homeassistant.example.ts.net`. The Mac app needs `https`. The Linux widget also accepts plain `http`, e.g. `http://homeassistant.local:8123`, but then the token is sent in the clear.
    2. Paste the token and save it.
 3. The car is found automatically. If you have several, enter the entity prefix of the one you want. For `sensor.my_car_battery_level`, the prefix is `my_car`.
 

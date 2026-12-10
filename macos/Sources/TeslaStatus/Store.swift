@@ -431,9 +431,9 @@ final class Store {
         connState = "connecting"
         lastMsgAt = 0
         if isHA {
-            guard let url = URL(string: wsUrl), url.scheme == "ws" || url.scheme == "wss", url.host != nil else {
+            guard let url = URL(string: wsUrl), url.scheme == "wss", url.host != nil else {
                 connState = "error"
-                lastError = "That Home Assistant URL doesn't look right. It should start with http:// or https://"
+                lastError = "That Home Assistant URL doesn't look right. It should start with https://"
                 return
             }
             pending = [:]
