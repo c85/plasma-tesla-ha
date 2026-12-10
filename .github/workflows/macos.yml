@@ -1,13 +1,22 @@
 name: macOS app
 
 on:
+  # Other branches build through their pull request, so each commit builds once.
+  # A branch without a PR can still be built by hand (workflow_dispatch).
   push:
+    branches: [main]
     paths: ["macos/**", ".github/workflows/macos.yml"]
   pull_request:
-    paths: ["macos/**"]
+    paths: ["macos/**", ".github/workflows/macos.yml"]
   release:
     types: [published]
   workflow_dispatch:
+
+# A new push cancels the older run for the same PR or branch. Release builds
+# are never cancelled, since they attach the zip to the release.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'release' }}
 
 permissions:
   contents: write
