@@ -89,6 +89,7 @@ private struct CarPicture: View {
                     else if s.pluggedIn { Pill(text: "Plugged in", icon: "powerplug.fill") }
                     if s.sentry { Pill(text: "Sentry", icon: "record.circle", tint: .red) }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             if !tires.isEmpty {
                 HStack(spacing: 8) {
