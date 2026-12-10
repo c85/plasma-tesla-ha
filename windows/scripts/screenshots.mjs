@@ -7,7 +7,7 @@
 //
 //   node scripts/screenshots.mjs [outDir] [--dark] [--asleep]      (Node 22+)
 //
-// --asleep: only the Overview tab, with the car asleep (shows the Wake button), as windows-asleep.png.
+// --asleep: only the Overview tab, with the car asleep (shows the Wake button), as windows-overview-asleep.png.
 //
 // outDir defaults to ../docs/screenshots. Set BROWSER to pick the browser.
 import { spawn } from "node:child_process";
@@ -125,7 +125,7 @@ try {
     await cdp("Page.navigate", { url: base + "?" + tab });
     await sleep(6000);              // demo data, car picture, map tiles
     const { data } = await cdp("Page.captureScreenshot", { format: "png" });
-    const out = join(outDir, `windows-${asleep ? "asleep" : tab}${dark ? "-dark" : ""}.png`);
+    const out = join(outDir, `windows-${tab}${asleep ? "-asleep" : ""}${dark ? "-dark" : ""}.png`);
     writeFileSync(out, Buffer.from(data, "base64"));
     console.log(out);
   }

@@ -68,6 +68,10 @@ It can get its data from any of these sources:
 <td><img src="docs/screenshots/macos-history.png" alt="Mac app, History tab"></td>
 <td><img src="docs/screenshots/macos-map.png" alt="Mac app, Map tab"></td>
 </tr>
+<tr>
+<td><img src="docs/screenshots/macos-overview-asleep.png" alt="Mac app, Overview tab with the car asleep: the Wake button shows next to Settings"></td>
+<td>While the car is asleep, a <b>Wake</b> button appears next to Settings. It's hidden while the car is online.</td>
+</tr>
 </table>
 
 ### Windows
@@ -80,6 +84,10 @@ It can get its data from any of these sources:
 <tr>
 <td><img src="docs/screenshots/windows-history.png" alt="Windows app, History tab"></td>
 <td><img src="docs/screenshots/windows-map.png" alt="Windows app, Map tab"></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/windows-overview-asleep.png" alt="Windows app, Overview tab with the car asleep: the Wake button shows next to Settings"></td>
+<td>While the car is asleep, a <b>Wake</b> button appears next to Settings. It's hidden while the car is online.</td>
 </tr>
 </table>
 
@@ -232,7 +240,7 @@ You can find your codes in:
 - **Build:** run `macos/build.sh` on a Mac with the Xcode command line tools. It makes `macos/build/Tesla Status.app` and `TeslaStatus-macOS.zip`. Add `--install` to also copy it to Applications and start it.
 - **Signing your own builds:** each build looks like a new app to macOS, so it asks again for keychain access. To stop that, run `macos/build.sh --make-cert --install` once. It makes a free, self-signed signing certificate in your login keychain (macOS asks for your password to trust it) and signs every later build with it. After one last **Always Allow**, rebuilds keep their access. The certificate is valid only on your Mac; delete "Tesla Status Local Signing" in Keychain Access to remove it.
 - **Tests:** `cd macos && swift test` runs the unit tests (vehicle detection, history and charging sessions, schedules, the cloud-to-Home Assistant translation, retry back-off). CI runs them before every build.
-- **Demo car and screenshots:** `TeslaStatus --preview <tab> --out file.png [--dark]` opens the panel with the demo car, "Starlight", saves a picture and quits. `<tab>` is `overview`, `climate`, `schedule`, `history` or `map`. It doesn't change your own settings. The Mac screenshots above were made this way, and CI makes the same pictures on every push.
+- **Demo car and screenshots:** `TeslaStatus --preview <tab> --out file.png [--dark]` opens the panel with the demo car, "Starlight", saves a picture and quits. `<tab>` is `overview`, `climate`, `schedule`, `history` or `map`; add `--asleep` to show the car asleep, with the Wake button. It doesn't change your own settings. The Mac screenshots above were made this way, and CI makes the same pictures on every push.
 
 ### Windows
 
@@ -250,7 +258,7 @@ npm run icons        # regenerate icons from scripts/make-icons.mjs
 ```
 
 - **Demo car:** choose **Demo car** in Settings to use a made-up car, "Starlight", with no account. Only the map tiles and the car picture are downloaded.
-- **Screenshots:** `node scripts/screenshots.mjs [outDir] [--dark]` saves a picture of each tab of the panel with the demo car, rendered in Edge (or Chrome) with a stand-in for the Rust side. Without `outDir` it writes to `docs/screenshots/`. CI makes the same pictures on every push.
+- **Screenshots:** `node scripts/screenshots.mjs [outDir] [--dark]` saves a picture of each tab of the panel with the demo car (`--asleep`: the Overview with the car asleep and the Wake button), rendered in Edge (or Chrome) with a stand-in for the Rust side. Without `outDir` it writes to `docs/screenshots/`. CI makes the same pictures on every push.
 
 ### Linux
 
