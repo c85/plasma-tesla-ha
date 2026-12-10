@@ -478,11 +478,12 @@ PlasmaExtras.Representation {
                     Repeater {
                         model: [["seat_heater_front_left", i18n("Driver seat")], ["seat_heater_front_right", i18n("Passenger")],
                                 ["steering_wheel_heater", i18n("Wheel")]]
-                        SoftButton {
+                        DetailButton {
                             Layout.fillWidth: true
                             visible: root.has("select", modelData[0]) || root.has("switch", modelData[0])
                             readonly property string level: root.heaterLevel(modelData[0])
-                            text: modelData[1] + "\n" + (root.ok(level) ? full.cap(level) : "–")
+                            text: modelData[1]
+                            detail: root.ok(level) ? full.cap(level) : "–"
                             checkable: true
                             checked: root.ok(level) && level !== "off"
                             enabled: root.connState === "live" && !root.isBusy(modelData[0])
@@ -490,9 +491,10 @@ PlasmaExtras.Representation {
                             PlasmaComponents3.ToolTip { text: i18n("Click to cycle off → low → medium → high") }
                         }
                     }
-                    SoftButton {
+                    DetailButton {
                         Layout.fillWidth: true
-                        text: i18n("Defrost") + "\n" + (root.isOn("switch", "defrost") ? i18n("On") : i18n("Off"))
+                        text: i18n("Defrost")
+                        detail: root.isOn("switch", "defrost") ? i18n("On") : i18n("Off")
                         checkable: true
                         checked: root.isOn("switch", "defrost")
                         enabled: root.connState === "live" && !root.isBusy("defrost")
@@ -659,6 +661,29 @@ PlasmaExtras.Representation {
         Layout.fillWidth: true
         PlasmaComponents3.Label { text: label; font: Kirigami.Theme.smallFont; opacity: 0.65 }
         PlasmaComponents3.Label { text: value; elide: Text.ElideRight; Layout.fillWidth: true }
+    }
+
+    // A label with its current state below it in a dimmer colour, so the state
+    // reads as secondary to what the button controls (like the Mac and Windows apps).
+    component DetailButton: SoftButton {
+        id: db
+        property string detail
+        contentItem: ColumnLayout {
+            spacing: 0
+            PlasmaComponents3.Label {
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                elide: Text.ElideRight
+                text: db.text
+            }
+            PlasmaComponents3.Label {
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                elide: Text.ElideRight
+                text: db.detail
+                color: full.dimText
+            }
+        }
     }
 
     component ActionButton: SoftButton {
