@@ -95,6 +95,9 @@ struct BatteryRing: View {
                 }
             }
             .rotationEffect(.degrees(135))
+            // The stroke is centred on the circle's edge: inset by half of it
+            // so the ring stays inside its frame instead of spilling out.
+            .padding(line / 2)
             .frame(width: w, height: w)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
