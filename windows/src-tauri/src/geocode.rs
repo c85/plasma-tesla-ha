@@ -15,7 +15,7 @@ impl Geocoder {
         let http = reqwest::Client::builder()
             .use_rustls_tls()
             .timeout(Duration::from_secs(10))
-            .user_agent("tesla-status/0.1 (Windows tray app)")
+            .user_agent("tesla-status/2.2 (Windows tray app)")
             .build()
             .expect("failed to build HTTP client");
         Self { http, cache: Mutex::new(HashMap::new()) }
