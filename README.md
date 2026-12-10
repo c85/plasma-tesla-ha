@@ -61,16 +61,16 @@ It can get its data from any of these sources:
 
 <table>
 <tr>
-<td><img src="docs/screenshots/macos-climate.png" alt="Mac app, Climate tab"></td>
-<td><img src="docs/screenshots/macos-schedule.png" alt="Mac app, Schedule tab"></td>
+<td width="50%"><img src="docs/screenshots/macos-climate.png" alt="Mac app, Climate tab"></td>
+<td width="50%"><img src="docs/screenshots/macos-schedule.png" alt="Mac app, Schedule tab"></td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/macos-history.png" alt="Mac app, History tab"></td>
-<td><img src="docs/screenshots/macos-map.png" alt="Mac app, Map tab"></td>
+<td width="50%"><img src="docs/screenshots/macos-history.png" alt="Mac app, History tab"></td>
+<td width="50%"><img src="docs/screenshots/macos-map.png" alt="Mac app, Map tab"></td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/macos-overview-asleep.png" alt="Mac app, Overview tab with the car asleep: the Wake button shows next to Settings"></td>
-<td>While the car is asleep, a <b>Wake</b> button appears next to Settings. It's hidden while the car is online.</td>
+<td width="50%"><img src="docs/screenshots/macos-overview-asleep.png" alt="Mac app, Overview tab with the car asleep: the Wake button shows next to Settings"></td>
+<td width="50%">While the car is asleep, a <b>Wake</b> button appears next to Settings. It's hidden while the car is online.</td>
 </tr>
 </table>
 
@@ -78,16 +78,16 @@ It can get its data from any of these sources:
 
 <table>
 <tr>
-<td><img src="docs/screenshots/windows-climate.png" alt="Windows app, Climate tab"></td>
-<td><img src="docs/screenshots/windows-schedule.png" alt="Windows app, Schedule tab"></td>
+<td width="50%"><img src="docs/screenshots/windows-climate.png" alt="Windows app, Climate tab"></td>
+<td width="50%"><img src="docs/screenshots/windows-schedule.png" alt="Windows app, Schedule tab"></td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/windows-history.png" alt="Windows app, History tab"></td>
-<td><img src="docs/screenshots/windows-map.png" alt="Windows app, Map tab"></td>
+<td width="50%"><img src="docs/screenshots/windows-history.png" alt="Windows app, History tab"></td>
+<td width="50%"><img src="docs/screenshots/windows-map.png" alt="Windows app, Map tab"></td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/windows-overview-asleep.png" alt="Windows app, Overview tab with the car asleep: the Wake button shows next to Settings"></td>
-<td>While the car is asleep, a <b>Wake</b> button appears next to Settings. It's hidden while the car is online.</td>
+<td width="50%"><img src="docs/screenshots/windows-overview-asleep.png" alt="Windows app, Overview tab with the car asleep: the Wake button shows next to Settings"></td>
+<td width="50%">While the car is asleep, a <b>Wake</b> button appears next to Settings. It's hidden while the car is online.</td>
 </tr>
 </table>
 
@@ -95,16 +95,16 @@ It can get its data from any of these sources:
 
 <table>
 <tr>
-<td><img src="docs/screenshots/climate.png" alt="Plasma widget, Climate tab"></td>
-<td><img src="docs/screenshots/schedule.png" alt="Plasma widget, Schedule tab"></td>
+<td width="50%"><img src="docs/screenshots/climate.png" alt="Plasma widget, Climate tab"></td>
+<td width="50%"><img src="docs/screenshots/schedule.png" alt="Plasma widget, Schedule tab"></td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/history.png" alt="Plasma widget, History tab"></td>
-<td><img src="docs/screenshots/map.png" alt="Plasma widget, Map tab"></td>
+<td width="50%"><img src="docs/screenshots/history.png" alt="Plasma widget, History tab"></td>
+<td width="50%"><img src="docs/screenshots/map.png" alt="Plasma widget, Map tab"></td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/overview-asleep.png" alt="Plasma widget, Overview tab with the car asleep: the Wake button shows next to Settings"></td>
-<td>While the car is asleep, a <b>Wake</b> button appears next to Settings. It's hidden while the car is online.</td>
+<td width="50%"><img src="docs/screenshots/overview-asleep.png" alt="Plasma widget, Overview tab with the car asleep: the Wake button shows next to Settings"></td>
+<td width="50%">While the car is asleep, a <b>Wake</b> button appears next to Settings. It's hidden while the car is online.</td>
 </tr>
 </table>
 
