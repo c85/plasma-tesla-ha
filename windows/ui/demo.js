@@ -24,7 +24,7 @@ window.Demo = (() => {
               seat_heater_left: 1, seat_heater_right: 0, steering_wheel_heat_level: 0, defrost_mode: 0,
               is_preconditioning: false
           },
-          drive_state: { latitude: HOME.lat, longitude: HOME.lon, shift_state: null, speed: null, power: -11 },
+          drive_state: { latitude: HOME.lat, longitude: HOME.lon, shift_state: null, speed: null, power: asleep ? 0 : -11 },
           vehicle_state: {
               locked: true, sentry_mode: false, df: 0, dr: 0, pf: 0, pr: 0,
               fd_window: 0, fp_window: 0, rd_window: 0, rp_window: 0, ft: 0, rt: 0,

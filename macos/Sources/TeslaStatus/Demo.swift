@@ -27,7 +27,7 @@ enum Demo {
                 "seat_heater_left": 1, "seat_heater_right": 0, "steering_wheel_heat_level": 0, "defrost_mode": 0,
                 "is_preconditioning": false,
             ] as JSONObject,
-            "drive_state": ["latitude": homeLat, "longitude": homeLon, "power": -11] as JSONObject,
+            "drive_state": ["latitude": homeLat, "longitude": homeLon, "power": asleep ? 0 : -11] as JSONObject,
             "vehicle_state": [
                 "locked": true, "sentry_mode": false, "df": 0, "dr": 0, "pf": 0, "pr": 0,
                 "fd_window": 0, "fp_window": 0, "rd_window": 0, "rp_window": 0, "ft": 0, "rt": 0,

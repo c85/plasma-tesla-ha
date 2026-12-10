@@ -22,6 +22,7 @@ Item {
     property string displayName: ""
     property var raw: null             // last vehicle data
     property bool online: false
+    property bool demoAsleep: false    // demo car asleep (hidden setting, for screenshots)
 
     signal snapshot(var entities, real asOf)
     signal failed(string message, bool fatal)
@@ -133,11 +134,11 @@ Item {
     function poll() {
         if (!activeVin) return
         if (service === "demo") {
-            raw = Demo.vehicle(Date.now())
-            online = true
+            raw = Demo.vehicle(Date.now(), demoAsleep)
+            online = !demoAsleep
             displayName = raw.display_name
             connected()
-            snapshot(translate(raw), Date.now() / 1000)
+            snapshot(translate(raw), dataTime(raw))
             schedule()
             return
         }
