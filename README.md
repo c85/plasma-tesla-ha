@@ -17,7 +17,14 @@ Your Tesla's battery, charging, climate, location and doors at a glance, with co
 <td><img src="docs/screenshots/windows-overview.png" alt="The Windows app's panel, Overview tab: battery ring, charging details, car picture and controls"></td>
 <td><img src="docs/screenshots/overview.png" alt="The Plasma widget, Overview tab: battery ring, charging details, car picture and controls"></td>
 </tr>
+<tr>
+<td><img src="docs/screenshots/macos-overview-asleep.png" alt="The Mac app's panel with the car asleep: the Wake button shows next to Settings"></td>
+<td><img src="docs/screenshots/windows-overview-asleep.png" alt="The Windows app's panel with the car asleep: the Wake button shows next to Settings"></td>
+<td><img src="docs/screenshots/overview-asleep.png" alt="The Plasma widget with the car asleep: the Wake button shows next to Settings"></td>
+</tr>
 </table>
+
+*Bottom row: while the car is asleep, a **Wake** button appears next to Settings. It's hidden while the car is online.*
 
 It can get its data from any of these sources:
 
@@ -68,10 +75,6 @@ It can get its data from any of these sources:
 <td width="50%"><img src="docs/screenshots/macos-history.png" alt="Mac app, History tab"></td>
 <td width="50%"><img src="docs/screenshots/macos-map.png" alt="Mac app, Map tab"></td>
 </tr>
-<tr>
-<td width="50%"><img src="docs/screenshots/macos-overview-asleep.png" alt="Mac app, Overview tab with the car asleep: the Wake button shows next to Settings"></td>
-<td width="50%">While the car is asleep, a <b>Wake</b> button appears next to Settings. It's hidden while the car is online.</td>
-</tr>
 </table>
 
 ### Windows
@@ -85,10 +88,6 @@ It can get its data from any of these sources:
 <td width="50%"><img src="docs/screenshots/windows-history.png" alt="Windows app, History tab"></td>
 <td width="50%"><img src="docs/screenshots/windows-map.png" alt="Windows app, Map tab"></td>
 </tr>
-<tr>
-<td width="50%"><img src="docs/screenshots/windows-overview-asleep.png" alt="Windows app, Overview tab with the car asleep: the Wake button shows next to Settings"></td>
-<td width="50%">While the car is asleep, a <b>Wake</b> button appears next to Settings. It's hidden while the car is online.</td>
-</tr>
 </table>
 
 ### Linux (KDE Plasma)
@@ -101,10 +100,6 @@ It can get its data from any of these sources:
 <tr>
 <td width="50%"><img src="docs/screenshots/history.png" alt="Plasma widget, History tab"></td>
 <td width="50%"><img src="docs/screenshots/map.png" alt="Plasma widget, Map tab"></td>
-</tr>
-<tr>
-<td width="50%"><img src="docs/screenshots/overview-asleep.png" alt="Plasma widget, Overview tab with the car asleep: the Wake button shows next to Settings"></td>
-<td width="50%">While the car is asleep, a <b>Wake</b> button appears next to Settings. It's hidden while the car is online.</td>
 </tr>
 </table>
 
