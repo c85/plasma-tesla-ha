@@ -9,10 +9,12 @@ Your Tesla's battery, charging, climate, location and doors at a glance, with co
 <table>
 <tr>
 <th>Mac</th>
+<th>Windows</th>
 <th>Linux (KDE Plasma)</th>
 </tr>
 <tr>
 <td><img src="docs/screenshots/macos-overview.png" alt="The Mac app's panel, Overview tab: battery ring, charging details, car picture and controls"></td>
+<td><img src="docs/screenshots/windows-overview.png" alt="The Windows app's panel, Overview tab: battery ring, charging details, car picture and controls"></td>
 <td><img src="docs/screenshots/overview.png" alt="The Plasma widget, Overview tab: battery ring, charging details, car picture and controls"></td>
 </tr>
 </table>
@@ -65,6 +67,19 @@ It can get its data from any of these sources:
 <tr>
 <td><img src="docs/screenshots/macos-history.png" alt="Mac app, History tab"></td>
 <td><img src="docs/screenshots/macos-map.png" alt="Mac app, Map tab"></td>
+</tr>
+</table>
+
+### Windows
+
+<table>
+<tr>
+<td><img src="docs/screenshots/windows-climate.png" alt="Windows app, Climate tab"></td>
+<td><img src="docs/screenshots/windows-schedule.png" alt="Windows app, Schedule tab"></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/windows-history.png" alt="Windows app, History tab"></td>
+<td><img src="docs/screenshots/windows-map.png" alt="Windows app, Map tab"></td>
 </tr>
 </table>
 
@@ -229,6 +244,7 @@ npm run icons        # regenerate icons from scripts/make-icons.mjs
 ```
 
 - **Demo car:** choose **Demo car** in Settings to use a made-up car, "Starlight", with no account. Only the map tiles and the car picture are downloaded.
+- **Screenshots:** `node scripts/screenshots.mjs [outDir] [--dark]` saves a picture of each tab of the panel with the demo car, rendered in Edge (or Chrome) with a stand-in for the Rust side. Without `outDir` it writes to `docs/screenshots/`. CI makes the same pictures on every push.
 
 ### Linux
 

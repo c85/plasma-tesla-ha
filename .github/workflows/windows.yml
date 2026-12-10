@@ -43,6 +43,17 @@ jobs:
         with:
           name: TeslaStatus-Windows
           path: windows/TeslaStatus-Windows-setup.exe
+      - name: Preview pictures (demo car, in Edge)
+        if: github.event_name != 'release'
+        continue-on-error: true
+        run: |
+          node scripts/screenshots.mjs previews
+          node scripts/screenshots.mjs previews --dark
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'release'
+        with:
+          name: windows-previews
+          path: windows/previews
       - name: Attach to the release
         if: github.event_name == 'release'
         env:
