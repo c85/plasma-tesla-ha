@@ -1,8 +1,9 @@
 # Tesla Status
 
-Your Tesla's battery, charging, climate, location and doors at a glance, with controls for lock, climate, charging, trunks and more. It comes in two forms that work the same way:
+Your Tesla's battery, charging, climate, location and doors at a glance, with controls for lock, climate, charging, trunks and more. It comes in three forms that work the same way:
 
 - a **Mac menu bar app** (macOS 14 or later, Apple silicon)
+- a **Windows tray app** (Windows 10 or 11)
 - a **KDE Plasma 6 widget** for Linux, for the panel or the desktop
 
 <table>
@@ -28,7 +29,7 @@ It can get its data from any of these sources:
 
 ## Features
 
-- **Menu bar or panel icon:** the charge percentage or range. It turns into a warning when something needs attention.
+- **Menu bar, tray or panel icon:** the charge percentage or range. It turns into a warning when something needs attention.
 - **Overview tab:**
   - charge level and range
   - charging power, rate, energy added and estimated cost
@@ -97,6 +98,15 @@ Needs macOS 14 (Sonoma) or later on an Apple silicon Mac (M1 or newer).
 
 After an update, macOS may ask whether Tesla Status can use its keychain item: choose **Always Allow**.
 
+### Windows
+
+Needs Windows 10 or 11 (64-bit).
+
+1. Download `TeslaStatus-Windows-setup.exe` from the [latest release](https://github.com/c85/tesla-status/releases/latest) and run it. The installer isn't code-signed, so SmartScreen may warn about it: click **More info → Run anyway**.
+2. Left-click the battery in the system tray, then **Settings**, and [set up your data source](#set-up). To look around first, pick **Demo car**.
+
+Windows notifications can't carry buttons here, so the hot-cabin "cool it down" action is in the panel instead.
+
 ### Linux (KDE Plasma)
 
 Requirements:
@@ -125,12 +135,13 @@ Then right-click your panel or desktop, choose **Add Widgets…** and add **Tesl
 
 Open the settings and choose your data source:
 - **Mac:** click the battery in the menu bar, then the gear → **Settings…**. Tokens are saved with **Save to Keychain** and take effect right away.
+- **Windows:** left-click the tray icon, then **Settings**. Tokens are saved with **Save token**; click **Save** to finish.
 - **Linux:** right-click the widget → **Configure…**. Tokens are saved with **Save to keyring**; click **Apply** to finish.
 
 ### Home Assistant
 1. In Home Assistant, open your profile → **Security** → **Long-lived access tokens** → **Create token**.
 2. In the settings:
-   1. Enter your Home Assistant URL, e.g. `https://homeassistant.example.ts.net`. The Mac app needs `https`. The Linux widget also accepts plain `http`, e.g. `http://homeassistant.local:8123`, but then the token is sent in the clear.
+   1. Enter your Home Assistant URL, e.g. `https://homeassistant.example.ts.net`. The Mac app needs `https`. The Windows app and the Linux widget also accept plain `http`, e.g. `http://homeassistant.local:8123`, but then the token is sent in the clear.
    2. Paste the token and save it.
 3. The car is found automatically. If you have several, enter the entity prefix of the one you want. For `sensor.my_car_battery_level`, the prefix is `my_car`.
 
@@ -140,7 +151,7 @@ The garage button and the "at home" charging cost use Home Assistant's home zone
 1. Create an API token in the Tessie dashboard: **Settings → API**.
 2. Choose **Tessie**, paste the token and save it.
 3. The first car on the account is used unless you enter a VIN.
-4. Park at home and set home to the car's current location: on the Mac, the gear → **Set Home to the Car's Current Location**; on Linux, right-click the widget → **Set home to the car's current location**. This enables the garage button and home charging cost.
+4. Park at home and set home to the car's current location: on the Mac, the gear → **Set Home to the Car's Current Location**; on Windows, **Settings → Use the car's location** under Home location; on Linux, right-click the widget → **Set home to the car's current location**. This enables the garage button and home charging cost.
 
 ### Teslemetry
 1. Create an access token in the Teslemetry console.
@@ -162,7 +173,7 @@ The Schedule tab works differently depending on the data source.
 Things to know about the Home Assistant version:
 - The automations appear in HA as "Tesla Status · …". Their IDs start with `tesla_status_`, and Tesla Status never touches any other automation.
 - They run even when your computer is off.
-- The Mac app and the Plasma widget list and edit the same automations.
+- The Mac app, the Windows app and the Plasma widget list and edit the same automations.
 - They don't appear in the Tesla app. Leave scheduled charging off in the app so the two don't fight.
 - The token's HA user must be an administrator to create automations.
 
@@ -187,11 +198,12 @@ You can find your codes in:
 - Vehicle data goes only between your computer and the source you chose.
 - Your token is kept in your system's secure storage, never in a settings file:
   - **Mac:** your login keychain.
+  - **Windows:** Windows Credential Manager. The panel's own code never sees it; the app's Rust side adds it to each request.
   - **Linux:** your desktop keyring (KWallet or GNOME Keyring) through the Secret Service API.
 - Outside services:
-  - **Map and street name:** Apple Maps and Apple's geocoder on the Mac; OpenStreetMap tiles and Nominatim lookups on Linux (tiles are cached for 30 days). These send the car's approximate position. You can turn the map off in the settings.
+  - **Map and street name:** Apple Maps and Apple's geocoder on the Mac; OpenStreetMap tiles and Nominatim lookups on Windows and Linux (on Linux, tiles are cached for 30 days). These send the car's approximate position. You can turn the map off in the settings.
   - **Car picture:** Tesla's configurator images, only if you choose a paint. No vehicle data is sent.
-- Battery history for Tessie and Teslemetry is kept locally: in `~/Library/Application Support/TeslaStatus/` on the Mac and `~/.cache/plasma-tesla-ha/` on Linux.
+- Battery history for Tessie and Teslemetry is kept locally: in `~/Library/Application Support/TeslaStatus/` on the Mac, `%APPDATA%\dev.teslastatus.windows\` on Windows and `~/.cache/plasma-tesla-ha/` on Linux.
 
 ## Development
 
@@ -200,6 +212,23 @@ You can find your codes in:
 - **Build:** run `macos/build.sh` on a Mac with the Xcode command line tools. It makes `macos/build/Tesla Status.app` and `TeslaStatus-macOS.zip`. Add `--install` to also copy it to Applications and start it.
 - **Signing your own builds:** each build looks like a new app to macOS, so it asks again for keychain access. To stop that, run `macos/build.sh --make-cert --install` once. It makes a free, self-signed signing certificate in your login keychain (macOS asks for your password to trust it) and signs every later build with it. After one last **Always Allow**, rebuilds keep their access. The certificate is valid only on your Mac; delete "Tesla Status Local Signing" in Keychain Access to remove it.
 - **Demo car and screenshots:** `TeslaStatus --preview <tab> --out file.png [--dark]` opens the panel with the demo car, "Starlight", saves a picture and quits. `<tab>` is `overview`, `climate`, `schedule`, `history` or `map`. It doesn't change your own settings. The Mac screenshots above were made this way, and CI makes the same pictures on every push.
+
+### Windows
+
+A [Tauri 2](https://tauri.app) app in `windows/`: the panel is plain HTML/CSS/JS in `windows/ui/` (no bundler), and the Rust side in `windows/src-tauri/` handles requests (adding the token), Credential Manager, settings, local battery history, geocoding and the tray icon. The panel window stays loaded while hidden, so polling, notifications and the tray icon keep working with it closed.
+
+Prerequisites: Node 20+, [Rust](https://rustup.rs) (MSVC toolchain), Visual Studio Build Tools with "Desktop development with C++", and WebView2 (preinstalled on Windows 11).
+
+```powershell
+cd windows
+npm install
+npm run dev          # run with the tray icon
+npm run build        # NSIS installer in src-tauri/target/release/bundle/nsis
+cd src-tauri; cargo test
+npm run icons        # regenerate icons from scripts/make-icons.mjs
+```
+
+- **Demo car:** choose **Demo car** in Settings to use a made-up car, "Starlight", with no account. Only the map tiles and the car picture are downloaded.
 
 ### Linux
 
