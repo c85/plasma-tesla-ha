@@ -294,6 +294,7 @@ PlasmaExtras.Representation {
                 GridLayout {
                     Layout.fillWidth: true
                     columns: 3
+                    uniformCellWidths: true
                     columnSpacing: Kirigami.Units.smallSpacing
                     rowSpacing: Kirigami.Units.smallSpacing
 
@@ -449,6 +450,7 @@ PlasmaExtras.Representation {
                 PlasmaComponents3.Label { text: i18n("Mode"); font: Kirigami.Theme.smallFont; color: full.dimText }
                 RowLayout {
                     Layout.fillWidth: true
+                    uniformCellSizes: true
                     spacing: Kirigami.Units.smallSpacing
                     Repeater {
                         model: [["off", i18n("Normal"), "temperature-normal"], ["keep", i18n("Keep"), "chronometer"],
@@ -470,6 +472,7 @@ PlasmaExtras.Representation {
                 GridLayout {
                     Layout.fillWidth: true
                     columns: 4
+                    uniformCellWidths: true
                     columnSpacing: Kirigami.Units.smallSpacing
                     rowSpacing: Kirigami.Units.smallSpacing
                     Repeater {
