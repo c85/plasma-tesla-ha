@@ -11,7 +11,7 @@
         "Id": "com.c85.teslaha",
         "License": "GPL-2.0+",
         "Name": "Tesla Status",
-        "Version": "2.1.2",
+        "Version": "2.2.0",
         "Website": "https://github.com/c85/tesla-status",
         "BugReportUrl": "https://github.com/c85/tesla-status/issues"
     },

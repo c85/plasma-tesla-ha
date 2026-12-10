@@ -68,7 +68,7 @@ impl Net {
             .timeout(Duration::from_secs(100))
             // No redirects: reqwest keeps the token on a same-host https -> http hop. These APIs don't redirect.
             .redirect(reqwest::redirect::Policy::none())
-            .user_agent("tesla-status/0.1 (Windows tray app)")
+            .user_agent("tesla-status/2.2 (Windows tray app)")
             .build()
             .expect("failed to build HTTP client");
         Self { http, ws_out: Mutex::new(None), ws_gen: Arc::new(AtomicU64::new(0)) }
