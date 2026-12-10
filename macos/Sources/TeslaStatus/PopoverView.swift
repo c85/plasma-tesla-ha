@@ -92,13 +92,38 @@ private struct Header: View {
     }
 }
 
+/// Opens the Settings window in front of other apps. A menu bar app
+/// (LSUIElement) isn't the active app, so SettingsLink alone opens the
+/// window behind whatever you were using, which looks like nothing happened.
+struct SettingsButton<Label: View>: View {
+    @Environment(\.openSettings) private var openSettings
+    @ViewBuilder var label: () -> Label
+
+    var body: some View {
+        Button {
+            NSApp.activate()
+            openSettings()
+            // The window may not exist until the next run loop pass.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+                let w = NSApp.windows.first {
+                    $0.identifier?.rawValue == "com_apple_SwiftUI_Settings_window"
+                        || ($0.title.contains("Settings") && $0.canBecomeMain)
+                }
+                NSApp.activate()
+                w?.makeKeyAndOrderFront(nil)
+                w?.orderFrontRegardless()
+            }
+        } label: { label() }
+    }
+}
+
 /// The gear menu: settings, reconnect, quit.
 struct AppMenu: View {
     @Environment(Store.self) var s
 
     var body: some View {
         Menu {
-            SettingsLink { Text("Settings…") }
+            SettingsButton { Text("Settings…") }
                 .keyboardShortcut(",")
             Button("Reconnect") { s.reconnect() }
             if s.isHA && !s.haUrl.isEmpty {
@@ -182,7 +207,7 @@ private struct Placeholder: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if needsSetup {
-                SettingsLink { Label("Open Settings…", systemImage: "gearshape") }
+                SettingsButton { Label("Open Settings…", systemImage: "gearshape") }
                     .buttonStyle(SoftButtonStyle())
             } else if s.connState == "error" {
                 Button { s.reconnect() } label: { Label("Retry", systemImage: "arrow.clockwise") }

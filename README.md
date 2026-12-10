@@ -95,7 +95,7 @@ After an update, macOS may ask whether Tesla Status can use its keychain item: c
 
 Schedules made as Home Assistant automations are shared: the widget and the Mac app list and edit the same ones.
 
-To build it yourself, run `macos/build.sh` on a Mac with the Xcode command line tools.
+To build it yourself, run `macos/build.sh` on a Mac with the Xcode command line tools. Add `--install` to also copy it to Applications and start it.
 
 ## Set up
 

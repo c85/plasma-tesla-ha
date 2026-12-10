@@ -31,6 +31,7 @@ struct SettingsView: View {
     @State var tokenInput = ""
     @State var tokenStatus = ""
     @State var launchAtLogin = SMAppService.mainApp.status == .enabled
+    @State var loginNote = ""
 
     var body: some View {
         Form {
@@ -117,18 +118,31 @@ struct SettingsView: View {
 
             Section {
                 Toggle("Open at login", isOn: Binding(get: { launchAtLogin }, set: { on in
+                    loginNote = ""
                     do {
                         if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
-                    } catch {}
-                    launchAtLogin = SMAppService.mainApp.status == .enabled
+                    } catch {
+                        loginNote = "Couldn't change it: \(error.localizedDescription)"
+                    }
+                    refreshLoginStatus(askApproval: on)
                 }))
+                if !loginNote.isEmpty {
+                    Text(loginNote).font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if !Bundle.main.bundlePath.hasPrefix("/Applications/") {
+                    Text("Move Tesla Status to your Applications folder first, so it opens from the same place at every login.")
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
         .formStyle(.grouped)
         .frame(width: 520, height: 680)
         .onAppear {
-            NSApp.activate(ignoringOtherApps: true)
+            NSApp.activate()
             refreshTokenStatus()
+            refreshLoginStatus()
         }
         .onChange(of: backend) { _, _ in tokenInput = ""; refreshTokenStatus() }
     }
@@ -145,9 +159,24 @@ struct SettingsView: View {
         backend == "ha" ? "Access token" : backend == "tessie" ? "Tessie API token" : "Teslemetry token"
     }
 
+    private func refreshLoginStatus(askApproval: Bool = false) {
+        let status = SMAppService.mainApp.status
+        launchAtLogin = status == .enabled
+        if status == .requiresApproval {
+            loginNote = "macOS needs your OK: turn on Tesla Status in System Settings → General → Login Items."
+            if askApproval { SMAppService.openSystemSettingsLoginItems() }
+        }
+    }
+
     private func refreshTokenStatus() {
         guard backend != "demo" else { tokenStatus = ""; return }
-        tokenStatus = Keychain.get(backend) != nil ? "A token is saved in your keychain." : "No token saved yet."
+        if Keychain.get(backend) != nil {
+            tokenStatus = "A token is saved in your keychain."
+        } else if !Keychain.lastError.isEmpty {
+            tokenStatus = "Couldn't read the keychain: \(Keychain.lastError)"
+        } else {
+            tokenStatus = "No token saved yet."
+        }
     }
     private func saveToken() {
         let t = tokenInput.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -156,7 +185,7 @@ struct SettingsView: View {
             tokenStatus = "Saved in your keychain."
             tokenRev += 1          // reconnects with the new token
         } else {
-            tokenStatus = "Couldn't save to the keychain."
+            tokenStatus = "Couldn't save to the keychain: \(Keychain.lastError)"
         }
     }
 }

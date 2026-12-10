@@ -420,7 +420,9 @@ final class Store {
         } else {
             token = ""
             connState = "notoken"
-            lastError = "No \(sourceName) token saved yet: add it in Settings."
+            lastError = Keychain.lastError.isEmpty
+                ? "No \(sourceName) token saved yet: add it in Settings."
+                : "Couldn't read the \(sourceName) token from the keychain: \(Keychain.lastError)"
         }
     }
 
