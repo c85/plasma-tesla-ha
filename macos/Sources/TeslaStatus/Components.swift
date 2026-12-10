@@ -76,7 +76,8 @@ struct BatteryRing: View {
     let limit: Double
     let charging: Bool
 
-    private var color: Color { level < 10 ? .red : level < 20 ? .orange : .green }
+    /// As on Windows and Linux: green while charging, red or orange when low, otherwise the accent colour.
+    private var color: Color { charging ? .green : level <= 10 ? .red : level <= 20 ? .orange : .accentColor }
     var body: some View {
         GeometryReader { geo in
             let w = min(geo.size.width, geo.size.height)
