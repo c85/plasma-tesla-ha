@@ -94,6 +94,10 @@ It can get its data from any of these sources:
 <td><img src="docs/screenshots/history.png" alt="Plasma widget, History tab"></td>
 <td><img src="docs/screenshots/map.png" alt="Plasma widget, Map tab"></td>
 </tr>
+<tr>
+<td><img src="docs/screenshots/overview-asleep.png" alt="Plasma widget, Overview tab with the car asleep: the Wake button shows next to Settings"></td>
+<td>While the car is asleep, a <b>Wake</b> button appears next to Settings. It's hidden while the car is online.</td>
+</tr>
 </table>
 
 *The screenshots use the built-in demo car; see [Development](#development).*
