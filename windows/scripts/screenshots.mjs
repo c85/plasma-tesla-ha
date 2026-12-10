@@ -114,7 +114,7 @@ try {
     waiting.set(n, (m) => (m.error ? j(new Error(`${method}: ${m.error.message}`)) : r(m.result)));
     ws.send(JSON.stringify({ id: n, method, params }));
   });
-  await cdp("Emulation.setDeviceMetricsOverride", { width: 420, height: 680, deviceScaleFactor: 2, mobile: false });
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 420, height: 680, deviceScaleFactor: 1, mobile: false });
   await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: dark ? "dark" : "light" }] });
   for (const tab of tabs) {
     currentTab = tab;
