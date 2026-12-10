@@ -9,6 +9,9 @@ enum Tab: String, CaseIterable, Identifiable {
 struct PopoverView: View {
     @Environment(Store.self) var s
     @State var tab: Tab
+    /// The tallest the tab content has been. Shorter tabs keep this height, so
+    /// switching tabs doesn't resize the panel (the menu bar window fits its content).
+    @State private var tabHeight: CGFloat = 0
 
     init(tab: Tab = .overview) { _tab = State(initialValue: tab) }
 
@@ -39,6 +42,12 @@ struct PopoverView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .topLeading)
+                .background(GeometryReader { g in
+                    Color.clear
+                        .onAppear { tabHeight = max(tabHeight, g.size.height) }
+                        .onChange(of: g.size.height) { _, h in tabHeight = max(tabHeight, h) }
+                })
+                .frame(minHeight: tabHeight, alignment: .top)
 
                 Footer()
             } else {
