@@ -216,6 +216,11 @@ final class Schedules {
             error = store.cloud.httpError(status, d)
             return
         }
+        finish(Schedules.parseCloud(r))
+    }
+
+    /// The car's charge and preconditioning schedules, from vehicle_data.
+    nonisolated static func parseCloud(_ r: JSONObject) -> [Schedule] {
         var out: [Schedule] = []
         for c in r.obj("charge_schedule_data")["charge_schedules"] as? [JSONObject] ?? [] {
             var s = Schedule(kind: .charge, name: c.str("name").flatMap { $0.isEmpty ? nil : $0 } ?? "Charging")
@@ -238,10 +243,10 @@ final class Schedules {
             s.lat = p.num("latitude"); s.lon = p.num("longitude")
             out.append(s)
         }
-        finish(out)
+        return out
     }
 
-    private static func teslaDays(_ bits: Int) -> String {
+    nonisolated static func teslaDays(_ bits: Int) -> String {
         if bits & 127 == 127 { return "All" }
         return daysList(bits).map { dayNames[$0] }.joined(separator: ",")
     }

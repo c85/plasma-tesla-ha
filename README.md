@@ -92,6 +92,7 @@ Needs macOS 14 (Sonoma) or later on an Apple silicon Mac (M1 or newer).
 2. Open it. The app isn't notarized by Apple (that needs a paid developer account), so macOS blocks the first launch:
    - **macOS 15 or later:** open **System Settings → Privacy & Security**, scroll down and click **Open Anyway** next to "Tesla Status".
    - **macOS 14:** right-click the app, choose **Open**, then **Open** again.
+   - **Or, in Terminal** (any version): `xattr -dr com.apple.quarantine "/Applications/Tesla Status.app"`, then open it as usual.
 3. Click the battery in the menu bar, then the gear → **Settings…**, and [set up your data source](#set-up). To look around first, pick **Demo car**.
 4. To start it automatically, turn on **Open at login** at the bottom of Settings.
 
@@ -199,6 +200,7 @@ You can find your codes in:
 
 - **Build:** run `macos/build.sh` on a Mac with the Xcode command line tools. It makes `macos/build/Tesla Status.app` and `TeslaStatus-macOS.zip`. Add `--install` to also copy it to Applications and start it.
 - **Signing your own builds:** each build looks like a new app to macOS, so it asks again for keychain access. To stop that, run `macos/build.sh --make-cert --install` once. It makes a free, self-signed signing certificate in your login keychain (macOS asks for your password to trust it) and signs every later build with it. After one last **Always Allow**, rebuilds keep their access. The certificate is valid only on your Mac; delete "Tesla Status Local Signing" in Keychain Access to remove it.
+- **Tests:** `cd macos && swift test` runs the unit tests (vehicle detection, history and charging sessions, schedules, the cloud-to-Home Assistant translation, retry back-off). CI runs them before every build.
 - **Demo car and screenshots:** `TeslaStatus --preview <tab> --out file.png [--dark]` opens the panel with the demo car, "Starlight", saves a picture and quits. `<tab>` is `overview`, `climate`, `schedule`, `history` or `map`. It doesn't change your own settings. The Mac screenshots above were made this way, and CI makes the same pictures on every push.
 
 ### Linux
@@ -206,6 +208,7 @@ You can find your codes in:
 - **Demo car:** set `backend=demo` in the widget's config to use a made-up car, "Starlight", with no account. It makes no network requests for vehicle data; the map tiles and the car picture still download. There's no option for it in the settings page; it's for development and screenshots.
 - **Screenshots:** `tools/screenshots.sh` regenerates the widget's screenshots from the demo car. It needs `plasmoidviewer`, which is in the `plasma-sdk` package.
 - **Testing changes:** run `plasmoidviewer -a package` to try the widget in its own window without touching your panel.
+- **Lint:** CI runs `qmllint` on the QML and fails on syntax errors, and `shellcheck` on the shell scripts. To run qmllint yourself without a Qt install, `pip install PySide6-Essentials` gives you `pyside6-qmllint`.
 
 ## License
 

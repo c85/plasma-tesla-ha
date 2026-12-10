@@ -73,7 +73,14 @@ enum HTTP {
     /// One JSON request. Returns (HTTP status or 0 if unreachable, parsed body).
     static func send(_ url: String, method: String = "GET", token: String, body: JSONObject? = nil,
                      timeout: TimeInterval = 100) async -> (Int, Any?) {
-        guard let u = URL(string: url) else { return (0, nil) }
+        let (status, data, _) = await fetch(url, method: method, token: token, body: body, timeout: timeout)
+        return (status, data)
+    }
+
+    /// Like send, plus the seconds the server asked us to wait (Retry-After), if it did.
+    static func fetch(_ url: String, method: String = "GET", token: String, body: JSONObject? = nil,
+                      timeout: TimeInterval = 100) async -> (Int, Any?, Double?) {
+        guard let u = URL(string: url) else { return (0, nil, nil) }
         var r = URLRequest(url: u, timeoutInterval: timeout)
         r.httpMethod = method
         r.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
@@ -84,11 +91,23 @@ enum HTTP {
         }
         do {
             let (data, resp) = try await URLSession.shared.data(for: r)
-            let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
-            return (status, try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed]))
+            let http = resp as? HTTPURLResponse
+            let wait = retryAfter(http?.value(forHTTPHeaderField: "Retry-After"))
+            return (http?.statusCode ?? 0, try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed]), wait)
         } catch {
-            return (0, nil)
+            return (0, nil, nil)
         }
+    }
+
+    /// A Retry-After header, as seconds from now: either a number of seconds or an HTTP date.
+    static func retryAfter(_ header: String?, now: Date = Date()) -> Double? {
+        guard let h = header?.trimmingCharacters(in: .whitespaces), !h.isEmpty else { return nil }
+        if let s = Double(h) { return max(0, s) }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = TimeZone(identifier: "GMT")
+        f.dateFormat = "EEE, dd MMM yyyy HH:mm:ss zzz"
+        return f.date(from: h).map { max(0, $0.timeIntervalSince(now)) }
     }
 }
 

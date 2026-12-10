@@ -95,7 +95,7 @@ PlasmaExtras.Representation {
                 icon.name: "system-run"
                 text: full.armed === "wake" ? i18n("Wake?") : ""
                 display: full.armed === "wake" ? QQC2.AbstractButton.TextBesideIcon : QQC2.AbstractButton.IconOnly
-                enabled: root.connState === "live" && root.busy !== "wake"
+                enabled: root.connState === "live" && !root.isBusy("wake")
                 onClicked: if (full.confirm("wake", true)) root.wake()
                 PlasmaComponents3.ToolTip { text: i18n("Wake the car to refresh its data (click twice)") }
             }
@@ -345,7 +345,7 @@ PlasmaExtras.Representation {
                         text: isOpen ? i18n("Frunk open") : full.armed === "frunk" ? i18n("Confirm frunk") : i18n("Open frunk")
                         icon.name: "go-up"
                         busyKey: "frunk"
-                        enabled: root.connState === "live" && root.busy !== "frunk" && !isOpen
+                        enabled: root.connState === "live" && !root.isBusy("frunk") && !isOpen
                         onClicked: if (full.confirm("frunk", true))
                                        root.callService("cover", "open_cover", root.eid("cover", "frunk"), null, "frunk")
                     }
@@ -415,7 +415,7 @@ PlasmaExtras.Representation {
                     Item { Layout.fillWidth: true }
                     PlasmaComponents3.ToolButton {
                         icon.name: "value-decrease"
-                        enabled: root.connState === "live" && !isNaN(root.targetTemp) && root.busy !== "temp"
+                        enabled: root.connState === "live" && !isNaN(root.targetTemp) && !root.isBusy("temp")
                         onClicked: root.setTemp(root.targetTemp - 1)
                         PlasmaComponents3.ToolTip { text: i18n("Cooler") }
                     }
@@ -426,13 +426,13 @@ PlasmaExtras.Representation {
                     }
                     PlasmaComponents3.ToolButton {
                         icon.name: "value-increase"
-                        enabled: root.connState === "live" && !isNaN(root.targetTemp) && root.busy !== "temp"
+                        enabled: root.connState === "live" && !isNaN(root.targetTemp) && !root.isBusy("temp")
                         onClicked: root.setTemp(root.targetTemp + 1)
                         PlasmaComponents3.ToolTip { text: i18n("Warmer") }
                     }
                     PlasmaComponents3.Switch {
                         checked: root.climateOn
-                        enabled: root.connState === "live" && root.busy !== "climate"
+                        enabled: root.connState === "live" && !root.isBusy("climate")
                         onToggled: root.toggleClimate()
                         PlasmaComponents3.ToolTip { text: root.climateOn ? i18n("Turn climate off") : i18n("Turn climate on") }
                     }
@@ -460,7 +460,7 @@ PlasmaExtras.Representation {
                             icon.name: modelData[2]
                             checkable: true
                             checked: root.climateOn && root.climatePreset === modelData[0]
-                            enabled: root.connState === "live" && root.busy !== "climate"
+                            enabled: root.connState === "live" && !root.isBusy("climate")
                             onClicked: root.setPreset(modelData[0])
                         }
                     }
@@ -482,7 +482,7 @@ PlasmaExtras.Representation {
                             text: modelData[1] + "\n" + (root.ok(level) ? full.cap(level) : "–")
                             checkable: true
                             checked: root.ok(level) && level !== "off"
-                            enabled: root.connState === "live" && root.busy !== modelData[0]
+                            enabled: root.connState === "live" && !root.isBusy(modelData[0])
                             onClicked: root.cycleSelect(modelData[0])
                             PlasmaComponents3.ToolTip { text: i18n("Click to cycle off → low → medium → high") }
                         }
@@ -492,7 +492,7 @@ PlasmaExtras.Representation {
                         text: i18n("Defrost") + "\n" + (root.isOn("switch", "defrost") ? i18n("On") : i18n("Off"))
                         checkable: true
                         checked: root.isOn("switch", "defrost")
-                        enabled: root.connState === "live" && root.busy !== "defrost"
+                        enabled: root.connState === "live" && !root.isBusy("defrost")
                         onClicked: root.toggleDefrost()
                     }
                 }
@@ -661,7 +661,7 @@ PlasmaExtras.Representation {
     component ActionButton: SoftButton {
         property string busyKey
         Layout.fillWidth: true
-        enabled: root.connState === "live" && root.busy !== busyKey
+        enabled: root.connState === "live" && !root.isBusy(busyKey)
         display: QQC2.AbstractButton.TextBesideIcon
     }
 }

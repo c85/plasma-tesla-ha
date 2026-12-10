@@ -35,14 +35,25 @@ enum Keychain {
         return "\(msg) (\(st))"
     }
 
+    /// Save a token, or delete it when empty. An existing item is updated in
+    /// place, so a failed save (a denied keychain prompt, say) keeps the old token.
     @discardableResult
     static func set(_ account: String, _ value: String) -> Bool {
-        SecItemDelete(query(account) as CFDictionary)
-        if value.isEmpty { return true }
-        var add = query(account)
-        add[kSecValueData as String] = Data(value.utf8)
-        add[kSecAttrLabel as String] = "Tesla Status (\(account))"
-        let st = SecItemAdd(add as CFDictionary, nil)
+        if value.isEmpty {
+            let st = SecItemDelete(query(account) as CFDictionary)
+            let ok = st == errSecSuccess || st == errSecItemNotFound
+            lastError = ok ? "" : describe(st)
+            if !ok { NSLog("Keychain delete (%@): %@", account, lastError) }
+            return ok
+        }
+        let data = Data(value.utf8)
+        var st = SecItemUpdate(query(account) as CFDictionary, [kSecValueData as String: data] as CFDictionary)
+        if st == errSecItemNotFound {
+            var add = query(account)
+            add[kSecValueData as String] = data
+            add[kSecAttrLabel as String] = "Tesla Status (\(account))"
+            st = SecItemAdd(add as CFDictionary, nil)
+        }
         lastError = st == errSecSuccess ? "" : describe(st)
         if st != errSecSuccess { NSLog("Keychain save (%@): %@", account, lastError) }
         return st == errSecSuccess
