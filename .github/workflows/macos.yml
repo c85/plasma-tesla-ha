@@ -26,6 +26,8 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+      - name: Tests
+        run: cd macos && swift test
       - name: Build
         run: |
           if [ "$GITHUB_EVENT_NAME" = release ]; then VERSION="${GITHUB_REF_NAME#v}"; else VERSION=0.0.0; fi

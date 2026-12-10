@@ -1,0 +1,49 @@
+name: Plasma widget
+
+# Catches QML syntax errors and broken shell scripts before a release. qmllint
+# runs without Plasma installed, so it can't resolve the KDE imports: only
+# syntax errors fail the job; its other findings are ignored.
+on:
+  push:
+    branches: [main]
+    paths: ["package/**", "tools/**", ".github/workflows/plasma.yml"]
+  pull_request:
+    paths: ["package/**", "tools/**", ".github/workflows/plasma.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install qmllint (from PySide6)
+        run: pip install "PySide6-Essentials==6.12.1"
+      - name: qmllint
+        run: |
+          pyside6-qmllint --json qmllint.json package/contents/ui/*.qml package/contents/config/*.qml tools/*.qml || true
+          python - <<'PY'
+          import json, sys
+          files = json.load(open("qmllint.json"))["files"]
+          bad = 0
+          for f in files:
+              for w in f.get("warnings", []):
+                  if w.get("id") == "syntax":
+                      bad += 1
+                      print(f"::error file={f['filename']},line={w.get('line', 1)},col={w.get('column', 1)}::{w['message']}")
+          print(f"{len(files)} QML files checked, {bad} syntax error(s)")
+          sys.exit(1 if bad else 0)
+          PY
+      - name: metadata.json is valid JSON
+        run: python -m json.tool package/metadata.json >/dev/null
+      - name: shellcheck (errors only)
+        run: shellcheck -S error package/contents/code/*.sh tools/*.sh macos/build.sh

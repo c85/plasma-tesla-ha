@@ -5,6 +5,7 @@ let package = Package(
     name: "TeslaStatus",
     platforms: [.macOS(.v14)],
     targets: [
-        .executableTarget(name: "TeslaStatus", path: "Sources/TeslaStatus")
+        .executableTarget(name: "TeslaStatus", path: "Sources/TeslaStatus"),
+        .testTarget(name: "TeslaStatusTests", dependencies: ["TeslaStatus"], path: "Tests/TeslaStatusTests"),
     ]
 )

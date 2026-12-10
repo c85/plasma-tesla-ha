@@ -41,7 +41,7 @@ final class Store {
     var now = Date().timeIntervalSince1970
 
     // ---------- UI state ----------
-    var busy = ""
+    var busy: Set<String> = []  // labels of actions still running
     var armed = ""              // two-step confirmation (unlock, frunk, trunk, garage, wake)
     var actionError = ""
     var popoverOpen = false { didSet { cloud.fast = popoverOpen; if popoverOpen { onOpen() } } }
@@ -58,6 +58,7 @@ final class Store {
     @ObservationIgnored private var subId = -1
     @ObservationIgnored private var pending: [Int: (Bool, Any?) -> Void] = [:]
     @ObservationIgnored private var retryTask: Task<Void, Never>?
+    @ObservationIgnored private var retryDelay = Store.firstRetryDelay
     @ObservationIgnored private var prefsTask: Task<Void, Never>?
     @ObservationIgnored private var disarmTask: Task<Void, Never>?
     @ObservationIgnored private var errorTask: Task<Void, Never>?
@@ -428,6 +429,7 @@ final class Store {
 
     func connect() {
         if token.isEmpty { loadToken(); return }
+        failPending("Reconnecting to Home Assistant")
         connState = "connecting"
         lastMsgAt = 0
         if isHA {
@@ -436,7 +438,6 @@ final class Store {
                 lastError = "That Home Assistant URL doesn't look right. It should start with https://"
                 return
             }
-            pending = [:]
             ha.open(url)
         } else {
             cloud.service = backend
@@ -450,6 +451,8 @@ final class Store {
     /// Settings changed: start over.
     func reconnect() {
         ha.close()
+        failPending("Settings changed")
+        retryDelay = Store.firstRetryDelay
         cloud.stop()
         retryTask?.cancel()
         st = [:]
@@ -477,15 +480,32 @@ final class Store {
     }
 
     private func onSocketClosed(_ msg: String) {
+        failPending("Connection to Home Assistant lost")
         if connState == "setup" || connState == "notoken" { return }
         lastError = msg
         connState = "error"
+        // Back off while Home Assistant stays unreachable: 15 s, 30 s, 1 min...
+        // up to 5 min. Waking the Mac or opening the panel still retries at once.
+        let delay = retryDelay
+        retryDelay = Store.nextRetryDelay(after: delay)
         retryTask?.cancel()
         retryTask = Task { [weak self] in
-            try? await Task.sleep(nanoseconds: 15_000_000_000)
+            try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
             guard let self, !Task.isCancelled else { return }
             if !self.ha.isOpen { self.connect() }
         }
+    }
+
+    nonisolated static let firstRetryDelay: Double = 15
+    nonisolated static let maxRetryDelay: Double = 300
+    nonisolated static func nextRetryDelay(after d: Double) -> Double { min(d * 2, maxRetryDelay) }
+
+    /// Answer every request still waiting for Home Assistant with a failure, so
+    /// nothing (a busy button, say) waits forever on a reply that won't come.
+    private func failPending(_ why: String) {
+        let waiting = pending
+        pending = [:]
+        for (_, cb) in waiting.sorted(by: { $0.key < $1.key }) { cb(false, ["message": why] as JSONObject) }
     }
 
     private func tick() {
@@ -505,14 +525,25 @@ final class Store {
         if ticks % 2 == 0 { checkLeftOpen() }
     }
 
+    /// Send a request to Home Assistant. With a timeout, the callback gets a
+    /// failure if no reply has come by then.
     @discardableResult
-    func send(_ obj: JSONObject, _ cb: ((Bool, Any?) -> Void)? = nil) -> Int {
+    func send(_ obj: JSONObject, timeout: Double? = nil, _ cb: ((Bool, Any?) -> Void)? = nil) -> Int {
         guard ha.isOpen else { cb?(false, nil); return -1 }
         var o = obj
         let id = msgId
         msgId += 1
         o["id"] = id
-        if let cb { pending[id] = cb }
+        if let cb {
+            pending[id] = cb
+            if let timeout {
+                Task { [weak self] in
+                    try? await Task.sleep(nanoseconds: UInt64(timeout * 1_000_000_000))
+                    guard let self, let cb = self.pending.removeValue(forKey: id) else { return }
+                    cb(false, ["message": "No answer from Home Assistant"] as JSONObject)
+                }
+            }
+        }
         ha.send(o)
         return id
     }
@@ -542,6 +573,7 @@ final class Store {
     }
 
     private func subscribe() {
+        retryDelay = Store.firstRetryDelay
         subId = send(["type": "subscribe_entities", "entity_ids": watchedIds()])
         connState = "live"
         lastError = ""
@@ -559,13 +591,7 @@ final class Store {
                 self.lastError = "Couldn't read entities from Home Assistant"
                 return
             }
-            let ids = Set(list.compactMap { $0.str("entity_id") })
-            var found = ""
-            for id in ids.sorted() where id.hasPrefix("sensor.") && id.hasSuffix("_battery_level") {
-                let p = String(id.dropFirst("sensor.".count).dropLast("_battery_level".count))
-                if ids.contains("number.\(p)_charge_limit") || ids.contains("binary_sensor.\(p)_charge_cable") { found = p; break }
-            }
-            if found.isEmpty {
+            guard let found = Store.detectPrefix(Set(list.compactMap { $0.str("entity_id") })) else {
                 self.connState = "error"
                 self.lastError = "No Tesla found in Home Assistant. Is the Tesla Fleet, Teslemetry or Tessie integration set up?"
                 return
@@ -573,6 +599,39 @@ final class Store {
             self.detectedPrefix = found
             self.subscribe()
         }
+    }
+
+    /// The entity prefix of the first Tesla among these entity ids, if any.
+    nonisolated static func detectPrefix(_ ids: Set<String>) -> String? {
+        for id in ids.sorted() where id.hasPrefix("sensor.") && id.hasSuffix("_battery_level") {
+            let p = String(id.dropFirst("sensor.".count).dropLast("_battery_level".count))
+            if ids.contains("number.\(p)_charge_limit") || ids.contains("binary_sensor.\(p)_charge_cable") { return p }
+        }
+        return nil
+    }
+
+    /// Charging sessions from a time-ordered list of charging states. Times
+    /// before `from` are clamped to it; a session still running ends at `to`.
+    nonisolated static func chargingSpans(_ states: [(t: Double, s: String)], from: Double, to: Double) -> [Span] {
+        var spans: [Span] = []
+        var startT: Double?
+        for (t0, s) in states {
+            let t = max(t0, from), on = s == "charging" || s == "starting"
+            if on && startT == nil { startT = t }
+            else if !on, let st = startT { spans.append(Span(start: st, end: t)); startT = nil }
+        }
+        if let st = startT { spans.append(Span(start: st, end: to)) }
+        return spans
+    }
+
+    /// The app's own history (cloud sources) as a graph for the window from...to.
+    nonisolated static func series(_ hist: [HistRec], from: Double, to: Double) -> HistorySeries {
+        var i = hist.count
+        while i > 0 && hist[i - 1].t >= from { i -= 1 }
+        let recs = hist[max(0, i - 1)...]       // include the value in force at `from`
+        let pts = recs.map { HistoryPoint(t: max($0.t, from), v: $0.b) }
+        let spans = chargingSpans(recs.map { ($0.t, $0.c) }, from: from, to: to)
+        return HistorySeries(battery: pts, charging: spans, from: from, to: to)
     }
 
     /// Cloud sources deliver a full snapshot each poll.
@@ -673,15 +732,8 @@ final class Store {
                 guard let v = p.str("s").flatMap(Double.init) else { return nil }
                 return HistoryPoint(t: max(p.num("lu") ?? p.num("lc") ?? from, from), v: v)
             }
-            var spans: [Span] = []
-            var startT: Double?
-            for p in res[cId] as? [JSONObject] ?? [] {
-                let t = max(p.num("lu") ?? p.num("lc") ?? from, from)
-                let on = p.str("s") == "charging" || p.str("s") == "starting"
-                if on && startT == nil { startT = t }
-                else if !on, let s = startT { spans.append(Span(start: s, end: t)); startT = nil }
-            }
-            if let s = startT { spans.append(Span(start: s, end: to)) }
+            let states = (res[cId] as? [JSONObject] ?? []).map { p in (t: p.num("lu") ?? p.num("lc") ?? from, s: p.str("s") ?? "") }
+            let spans = Store.chargingSpans(states, from: from, to: to)
             self.history = HistorySeries(battery: pts, charging: spans, from: from, to: to)
         }
     }
@@ -733,40 +785,28 @@ final class Store {
 
     private func loadLocalHistory() {
         let to = Date().timeIntervalSince1970, from = to - Double(historyHours) * 3600
-        var i = localHist.count
-        while i > 0 && localHist[i - 1].t >= from { i -= 1 }
-        let recs = localHist[max(0, i - 1)...]       // include the value in force at `from`
-        let pts = recs.map { HistoryPoint(t: max($0.t, from), v: $0.b) }
-        var spans: [Span] = []
-        var startT: Double?
-        for r in recs {
-            let t = max(r.t, from), on = r.c == "charging" || r.c == "starting"
-            if on && startT == nil { startT = t }
-            else if !on, let s = startT { spans.append(Span(start: s, end: t)); startT = nil }
-        }
-        if let s = startT { spans.append(Span(start: s, end: to)) }
-        history = HistorySeries(battery: pts, charging: spans, from: from, to: to)
+        history = Store.series(localHist, from: from, to: to)
     }
 
     // MARK: actions
 
     func callService(_ domain: String, _ service: String, _ entity: String, _ data: JSONObject? = nil, label: String) {
-        busy = label
+        busy.insert(label)
         if !isHA {
             let key = String(entity.dropFirst("\(domain).\(prefix)_".count))
             Task { [weak self] in
                 guard let self else { return }
                 let (ok, msg) = await self.cloud.command(domain, service, key, data ?? [:])
-                self.busy = ""
+                self.busy.remove(label)
                 if !ok { self.showActionError(msg.isEmpty ? service : msg) }
             }
             return
         }
         var msg: JSONObject = ["type": "call_service", "domain": domain, "service": service, "target": ["entity_id": entity]]
         if let data { msg["service_data"] = data }
-        send(msg) { [weak self] ok, err in
+        send(msg, timeout: 30) { [weak self] ok, err in
             guard let self else { return }
-            self.busy = ""
+            self.busy.remove(label)
             if !ok { self.showActionError((err as? JSONObject)?.str("message") ?? "\(service) failed") }
         }
     }

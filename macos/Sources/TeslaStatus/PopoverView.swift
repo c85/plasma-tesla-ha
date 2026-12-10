@@ -77,7 +77,7 @@ private struct Header: View {
                         .labelStyle(.titleAndIcon)
                 }
                 .buttonStyle(SoftButtonStyle(on: s.armed == "wake"))
-                .disabled(s.connState != "live" || s.busy == "wake")
+                .disabled(s.connState != "live" || s.busy.contains("wake"))
                 .help("Wake the car to refresh its data (click twice)")
             }
             AppMenu()

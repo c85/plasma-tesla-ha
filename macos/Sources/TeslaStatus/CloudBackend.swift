@@ -25,6 +25,17 @@ final class CloudBackend {
     private(set) var online = false
     private var loop: Task<Void, Never>?
     private var nextPoll = Date.distantFuture
+    private var notBefore = Date.distantPast    // rate limited or failing: don't ask before this
+    private var failDelay = CloudBackend.firstFailDelay
+    private var retryAfter: Double?             // from the last response, if it had one
+
+    nonisolated static let firstFailDelay: Double = 60
+    nonisolated static let maxFailDelay: Double = 900
+    /// How long to wait after a failed request: doubles with each failure in a
+    /// row up to 15 min, and never less than the server asked for (Retry-After).
+    nonisolated static func failWait(_ current: Double, retryAfter: Double?) -> (wait: Double, next: Double) {
+        (max(current, retryAfter ?? 0), min(current * 2, maxFailDelay))
+    }
 
     var base: String { service == "tessie" ? "https://api.tessie.com" : "https://api.teslemetry.com" }
     var serviceName: String { service == "tessie" ? "Tessie" : service == "demo" ? "Demo" : "Teslemetry" }
@@ -40,17 +51,34 @@ final class CloudBackend {
         loop = nil
         raw = nil
         activeVin = ""
+        notBefore = .distantPast
+        failDelay = CloudBackend.firstFailDelay
     }
 
     func refreshSoon() {
-        let t = Date().addingTimeInterval(5)
+        let t = max(Date().addingTimeInterval(5), notBefore)
         if t < nextPoll { nextPoll = t }
+    }
+
+    /// A request failed: wait before the next one, longer each time.
+    private func backOff() -> Double {
+        let (wait, next) = CloudBackend.failWait(failDelay, retryAfter: retryAfter)
+        failDelay = next
+        notBefore = Date().addingTimeInterval(wait)
+        return wait
+    }
+
+    private func succeeded() {
+        failDelay = CloudBackend.firstFailDelay
+        notBefore = .distantPast
     }
 
     // MARK: HTTP
 
     func request(_ method: String, _ path: String, _ body: JSONObject? = nil) async -> (Int, Any?) {
-        await HTTP.send(base + path, method: method, token: token, body: body)
+        let (status, data, wait) = await HTTP.fetch(base + path, method: method, token: token, body: body)
+        retryAfter = wait
+        return (status, data)
     }
 
     func httpError(_ status: Int, _ data: Any?) -> String {
@@ -95,10 +123,11 @@ final class CloudBackend {
                         return
                     }
                     activeVin = v
+                    succeeded()
                 } else {
                     onFailed(httpError(status, data), status == 401)
                     if status == 401 { return }
-                    nextPoll = Date().addingTimeInterval(60)
+                    nextPoll = Date().addingTimeInterval(backOff())
                     await sleepUntilDue()
                 }
             }
@@ -144,6 +173,7 @@ final class CloudBackend {
         let (status, data) = await request("GET", path)
         if Task.isCancelled { return nil }
         if status == 200, let obj = data as? JSONObject {
+            succeeded()
             let vehicle: JSONObject? = service == "tessie" ? obj : (obj["response"] as? JSONObject)
             if let d = vehicle {
                 raw = d
@@ -155,6 +185,7 @@ final class CloudBackend {
             }
             return interval()
         } else if status == 408 {
+            succeeded()
             // Teslemetry: asleep and nothing cached. Keep showing what we have.
             online = false
             if let raw { onSnapshot(translate(raw), dataTime(raw)) }
@@ -162,7 +193,7 @@ final class CloudBackend {
             return interval()
         } else {
             onFailed(httpError(status, data), status == 401 || status == 403)
-            return status == 401 ? nil : 60
+            return status == 401 ? nil : backOff()
         }
     }
 

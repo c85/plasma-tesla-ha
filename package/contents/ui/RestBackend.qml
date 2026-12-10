@@ -39,6 +39,8 @@ Item {
         timer.stop()
         raw = null
         activeVin = ""
+        notBefore = 0
+        failDelay = 60000
     }
 
     // ---------------------------------------------------------------- HTTP
@@ -53,9 +55,19 @@ Item {
             if (x.readyState !== XMLHttpRequest.DONE) return
             let data = null
             try { data = JSON.parse(x.responseText) } catch (e) {}
+            retryAfterMs = parseRetryAfter(x.getResponseHeader("Retry-After"))
             cb(x.status, data)
         }
         x.send(body ? JSON.stringify(body) : null)
+    }
+    // Retry-After from the last response, in ms (seconds or an HTTP date), or 0.
+    property real retryAfterMs: 0
+    function parseRetryAfter(h) {
+        if (!h) return 0
+        const s = Number(h)
+        if (!isNaN(s)) return Math.max(0, s * 1000)
+        const d = Date.parse(h)
+        return isNaN(d) ? 0 : Math.max(0, d - Date.now())
     }
     function httpError(status, data) {
         if (status === 0) return i18n("Can't reach %1", serviceName)
@@ -80,9 +92,10 @@ Item {
     function listVehicles() {
         const path = service === "tessie" ? "/vehicles" : "/api/1/vehicles"
         request("GET", path, null, (status, data) => {
-            if (status !== 200 || !data) { failed(httpError(status, data), status === 401); retry(); return }
+            if (status !== 200 || !data) { failed(httpError(status, data), status === 401); if (status !== 401) retry(); return }
             const list = service === "tessie" ? (data.results || []) : (data.response || [])
             if (!list.length) { failed(i18n("No vehicles on this %1 account", serviceName), true); return }
+            succeeded()
             activeVin = list[0].vin
             poll()
         })
@@ -92,9 +105,22 @@ Item {
     Timer {
         id: timer
         repeat: false
-        onTriggered: rest.poll()
+        // No car yet means finding it failed: look it up again.
+        onTriggered: rest.activeVin ? rest.poll() : rest.listVehicles()
     }
-    function retry() { timer.interval = 60000; timer.restart() }
+    // After a failed request, wait longer each time (1 min doubling up to 15
+    // min) and never less than the server asked (Retry-After). refreshSoon
+    // doesn't ask sooner than that either.
+    property real failDelay: 60000
+    property real notBefore: 0              // ms since epoch
+    function retry() {
+        const wait = Math.max(failDelay, retryAfterMs)
+        failDelay = Math.min(failDelay * 2, 900000)
+        notBefore = Date.now() + wait
+        timer.interval = wait
+        timer.restart()
+    }
+    function succeeded() { failDelay = 60000; notBefore = 0 }
     function schedule() {
         // Tessie serves its own cache and never wakes the car. Teslemetry's
         // vehicle_data with use_cache=true is free while its cache is fresh or
@@ -121,6 +147,7 @@ Item {
               + encodeURIComponent("charge_state;climate_state;closures_state;drive_state;gui_settings;location_data;vehicle_config;vehicle_state")
         request("GET", path, null, (status, data) => {
             if (status === 200 && data) {
+                succeeded()
                 const d = service === "tessie" ? data : data.response
                 if (d) {
                     raw = d
@@ -131,6 +158,7 @@ Item {
                 }
                 schedule()
             } else if (status === 408) {
+                succeeded()
                 // Teslemetry: asleep and nothing cached. Keep showing what we have.
                 online = false
                 if (raw) snapshot(translate(raw), dataTime(raw))
@@ -142,7 +170,13 @@ Item {
             }
         })
     }
-    function refreshSoon() { timer.interval = 5000; timer.restart() }
+    function refreshSoon() {
+        if (!activeVin && service !== "demo") return    // still finding the car; its own retry runs
+        const wait = Math.max(5000, notBefore - Date.now())
+        if (timer.running && timer.interval <= wait) return
+        timer.interval = wait
+        timer.restart()
+    }
 
     function dataTime(d) {
         const ts = (d.charge_state && d.charge_state.timestamp) || (d.vehicle_state && d.vehicle_state.timestamp)

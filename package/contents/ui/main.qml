@@ -434,20 +434,42 @@ PlasmoidItem {
         onTextMessageReceived: message => root.onMessage(JSON.parse(message))
         onStatusChanged: () => {
             if (ws.status === WebSocket.Error) {
+                root.failPending(i18n("Connection to Home Assistant lost"))
                 root.lastError = ws.errorString
                 root.connState = "error"
                 retry.restart()
             } else if (ws.status === WebSocket.Closed && root.connState !== "init") {
+                root.failPending(i18n("Connection to Home Assistant lost"))
                 if (root.connState !== "error") root.connState = "error"
                 retry.restart()
             }
         }
     }
     // Closing a socket on purpose (reconnect) also reports Closed and starts this
-    // timer; only act if the connection really isn't up by then.
+    // timer; only act if the connection really isn't up by then. While Home
+    // Assistant stays unreachable the wait doubles, 15 s up to 5 min; a working
+    // connection (subscribe) sets it back.
     Timer {
         id: retry; interval: 15000
-        onTriggered: if (ws.status !== WebSocket.Open && ws.status !== WebSocket.Connecting) root.connect()
+        onTriggered: {
+            if (ws.status === WebSocket.Open || ws.status === WebSocket.Connecting) return
+            interval = Math.min(interval * 2, 300000)
+            root.connect()
+        }
+    }
+    // Requests to Home Assistant that give up when no answer comes (see send).
+    Timer {
+        interval: 5000; running: root.isHA; repeat: true
+        onTriggered: {
+            const t = Date.now()
+            for (const id in root.pendingDeadline) {
+                if (root.pendingDeadline[id] > t) continue
+                const cb = root.pending[id]
+                delete root.pending[id]
+                delete root.pendingDeadline[id]
+                if (cb) cb(false, { message: i18n("No answer from Home Assistant") })
+            }
+        }
     }
     // Clock tick. A big jump between ticks means the computer was asleep: the
     // websocket may be dead without either side knowing, so start over.
@@ -481,6 +503,7 @@ PlasmoidItem {
 
     function connect() {
         if (!token) { loadToken(); return }
+        failPending(i18n("Reconnecting to Home Assistant"))
         connState = "connecting"
         lastMsgAt = 0
         if (isHA) {
@@ -492,20 +515,33 @@ PlasmoidItem {
     }
     function reconnect() {
         ws.active = false
+        failPending(i18n("Settings changed"))
+        retry.interval = 15000
         rest.stop()
         st = ({}); lastKnown = ({}); detectedPrefix = ""
         schedules.clear()
         rev++
         loadToken()
     }
-    function send(obj, cb) {
-        if (ws.status !== WebSocket.Open) return -1
+    // timeoutMs: the callback gets a failure if no answer has come by then.
+    function send(obj, cb, timeoutMs) {
+        if (ws.status !== WebSocket.Open) { if (cb) cb(false, null); return -1 }
         if (obj.type !== "auth") {
             obj.id = msgId++
             if (cb) pending[obj.id] = cb
+            if (cb && timeoutMs) pendingDeadline[obj.id] = Date.now() + timeoutMs
         }
         ws.sendTextMessage(JSON.stringify(obj))
         return obj.id
+    }
+    // Answer every request still waiting with a failure, so nothing (a busy
+    // button, say) waits forever on a reply that won't come.
+    property var pendingDeadline: ({})      // id -> ms since epoch
+    function failPending(why) {
+        const waiting = pending
+        pending = ({})
+        pendingDeadline = ({})
+        for (const id in waiting) waiting[id](false, { message: why })
     }
     function onMessage(m) {
         lastMsgAt = Date.now() / 1000
@@ -529,12 +565,18 @@ PlasmoidItem {
             if (m.id === subId) applyEvent(m.event)
             break
         case "result":
-            if (pending[m.id]) { pending[m.id](m.success, m.success ? m.result : m.error); delete pending[m.id] }
+            if (pending[m.id]) {
+                const cb = pending[m.id]
+                delete pending[m.id]
+                delete pendingDeadline[m.id]
+                cb(m.success, m.success ? m.result : m.error)
+            }
             else if (!m.success && m.error) lastError = m.error.message || ""
             break
         }
     }
     function subscribe() {
+        retry.interval = 15000
         subId = send({ type: "subscribe_entities", entity_ids: watchedIds() }, null)
         connState = "live"
         lastError = ""
@@ -726,13 +768,22 @@ PlasmoidItem {
     Timer { interval: 600000; running: root.connState === "live"; repeat: true; onTriggered: root.loadHistory() }
 
     // ---------- actions ----------
-    property string busy: ""
+    // Labels of actions still running. Replaced, never changed in place, so
+    // bindings that call isBusy update.
+    property var busy: ({})
+    function isBusy(label) { return !!busy[label] }
+    function setBusy(label, on) {
+        const b = Object.assign({}, busy)
+        if (on) b[label] = true; else delete b[label]
+        busy = b
+    }
     function callService(domain, service, entity, data, label) {
-        busy = label || service
+        label = label || service
+        setBusy(label, true)
         if (!isHA) {
             const key = entity.slice((domain + "." + prefix + "_").length)
             rest.command(domain, service, key, data, (success, message) => {
-                busy = ""
+                setBusy(label, false)
                 if (!success) notify(i18n("Command failed"), message || service, "dialog-error")
             })
             return
@@ -740,9 +791,9 @@ PlasmoidItem {
         const msg = { type: "call_service", domain: domain, service: service, target: { entity_id: entity } }
         if (data) msg.service_data = data
         send(msg, (success, err) => {
-            busy = ""
+            setBusy(label, false)
             if (!success) notify(i18n("Command failed"), err && err.message ? err.message : service, "dialog-error")
-        })
+        }, 30000)
     }
     function toggleLock() { callService("lock", locked ? "unlock" : "lock", eid("lock", "lock"), null, "lock") }
     function toggleClimate() { callService("climate", climateOn ? "turn_off" : "turn_on", eid("climate", "climate"), null, "climate") }

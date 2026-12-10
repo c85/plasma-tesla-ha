@@ -140,7 +140,7 @@ private struct ChargingCard: View {
                         dragging = editing
                         if !editing && limit != s.chargeLimit { s.setChargeLimit(limit) }
                     })
-                    .disabled(s.connState != "live" || s.busy == "limit")
+                    .disabled(s.connState != "live" || s.busy.contains("limit"))
                     Text("\(Int(limit))%").monospacedDigit().frame(width: 38, alignment: .trailing)
                     Button {
                         s.toggleCharging()
@@ -148,7 +148,7 @@ private struct ChargingCard: View {
                         Label(s.charging ? "Stop" : "Start", systemImage: s.charging ? "stop.fill" : "play.fill")
                     }
                     .buttonStyle(SoftButtonStyle())
-                    .disabled(s.connState != "live" || s.busy == "charge"
+                    .disabled(s.connState != "live" || s.busy.contains("charge")
                               || s.chargingState == "disconnected" || s.chargingState == "complete")
                 }
             }
@@ -259,7 +259,7 @@ struct ActionButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 6) {
-                if s.busy == busyKey {
+                if s.busy.contains(busyKey) {
                     ProgressView().controlSize(.small).frame(width: 16, height: 16)
                 } else {
                     Image(systemName: icon).frame(width: 16)
@@ -269,6 +269,6 @@ struct ActionButton: View {
             }
         }
         .buttonStyle(SoftButtonStyle(on: armed))
-        .disabled(s.connState != "live" || s.busy == busyKey || !enabled)
+        .disabled(s.connState != "live" || s.busy.contains(busyKey) || !enabled)
     }
 }

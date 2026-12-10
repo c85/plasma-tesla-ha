@@ -39,7 +39,7 @@ struct ClimateTab: View {
                 Toggle("", isOn: Binding(get: { s.climateOn }, set: { _ in s.toggleClimate() }))
                     .toggleStyle(.switch)
                     .labelsHidden()
-                    .disabled(s.connState != "live" || s.busy == "climate")
+                    .disabled(s.connState != "live" || s.busy.contains("climate"))
                     .help(s.climateOn ? "Turn climate off" : "Turn climate on")
             }
 
@@ -61,7 +61,7 @@ struct ClimateTab: View {
                         Label(m.label, systemImage: m.icon).frame(maxWidth: .infinity)
                     }
                     .buttonStyle(SoftButtonStyle(on: s.climateOn && s.climatePreset == m.id))
-                    .disabled(s.connState != "live" || s.busy == "climate")
+                    .disabled(s.connState != "live" || s.busy.contains("climate"))
                 }
             }
 
@@ -77,7 +77,7 @@ struct ClimateTab: View {
                         .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(SoftButtonStyle(on: s.ok(level) && level != "off"))
-                    .disabled(s.connState != "live" || s.busy == h.id)
+                    .disabled(s.connState != "live" || s.busy.contains(h.id))
                     .help("Click to cycle off → low → medium → high")
                 }
                 let defrost = s.isOn("switch", "defrost")
@@ -89,7 +89,7 @@ struct ClimateTab: View {
                     .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(SoftButtonStyle(on: defrost))
-                .disabled(s.connState != "live" || s.busy == "defrost")
+                .disabled(s.connState != "live" || s.busy.contains("defrost"))
             }
 
             if !s.awake {
@@ -100,6 +100,6 @@ struct ClimateTab: View {
         }
     }
 
-    private var canSetTemp: Bool { s.connState == "live" && !s.targetTemp.isNaN && s.busy != "temp" }
+    private var canSetTemp: Bool { s.connState == "live" && !s.targetTemp.isNaN && !s.busy.contains("temp") }
     private var presetModes: [String] { (s.attr("climate", "climate", "preset_modes") as? [String]) ?? [] }
 }
