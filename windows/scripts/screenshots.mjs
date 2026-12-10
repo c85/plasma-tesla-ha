@@ -5,12 +5,12 @@
 // stand-in for the Tauri bridge: demo settings, no token, no Rust side. Only
 // the map tiles and the car picture are downloaded.
 //
-//   node scripts/screenshots.mjs [outDir] [--dark]
+//   node scripts/screenshots.mjs [outDir] [--dark]      (Node 22+)
 //
 // outDir defaults to ../docs/screenshots. Set BROWSER to pick the browser.
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -30,6 +30,8 @@ const browser = process.env.BROWSER || [
   "/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser",
 ].find((p) => existsSync(p));
 if (!browser) { console.error("No Chromium browser found; set BROWSER."); process.exit(1); }
+if (typeof WebSocket === "undefined") { console.error("Needs Node 22 or later (built-in WebSocket)."); process.exit(1); }
+mkdirSync(outDir, { recursive: true });
 
 // The bridge the panel expects from Tauri, answering as the Rust side would for the demo car.
 const stub = (tab) => `
