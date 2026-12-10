@@ -97,6 +97,8 @@ Schedules made as Home Assistant automations are shared: the widget and the Mac 
 
 To build it yourself, run `macos/build.sh` on a Mac with the Xcode command line tools. Add `--install` to also copy it to Applications and start it.
 
+Each build you make yourself looks like a new app to macOS, so it asks again for keychain access. To stop that, run `macos/build.sh --make-cert --install` once. It makes a free, self-signed signing certificate in your login keychain (macOS asks for your password to trust it) and signs every later build with it. After one last **Always Allow**, rebuilds keep their access. The certificate is valid only on your Mac; delete "Tesla Status Local Signing" in Keychain Access to remove it.
+
 ## Set up
 
 Open the widget's settings (right-click → **Configure…**) and choose your data source.
