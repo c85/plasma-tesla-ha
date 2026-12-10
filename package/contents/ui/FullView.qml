@@ -142,16 +142,14 @@ PlasmaExtras.Representation {
                 PlasmaComponents3.ToolTip { text: i18n("Wake the car to refresh its data (click twice)") }
             }
             // Sun in light, moon in dark: switches to the other one.
-            PlasmaComponents3.ToolButton {
-                icon.name: full.dark ? "weather-clear-night" : "weather-clear"
+            SoftButton {
+                accent: true
+                icon.name: full.dark ? "weather-clear-night-symbolic" : "weather-clear-symbolic"
                 icon.color: Kirigami.Theme.highlightColor
                 display: QQC2.AbstractButton.IconOnly
                 text: full.dark ? i18n("Switch to light mode") : i18n("Switch to dark mode")
-                background: Rectangle {
-                    radius: 6
-                    color: Qt.rgba(Kirigami.Theme.highlightColor.r, Kirigami.Theme.highlightColor.g, Kirigami.Theme.highlightColor.b,
-                                   parent.hovered ? 0.25 : 0.15)
-                }
+                leftPadding: Kirigami.Units.smallSpacing * 1.5
+                rightPadding: Kirigami.Units.smallSpacing * 1.5
                 onClicked: Plasmoid.configuration.appearance = full.dark ? "light" : "dark"
                 PlasmaComponents3.ToolTip { text: parent.text }
             }
@@ -252,6 +250,7 @@ PlasmaExtras.Representation {
                 // charging
                 Kirigami.AbstractCard {
                     Layout.fillWidth: true
+                    Kirigami.Theme.inherit: full.override     // cards use the desktop's View colours otherwise
                     visible: root.pluggedIn
                     contentItem: GridLayout {
                         columns: 4
@@ -309,6 +308,7 @@ PlasmaExtras.Representation {
                 // driving / navigation
                 Kirigami.AbstractCard {
                     Layout.fillWidth: true
+                    Kirigami.Theme.inherit: full.override     // cards use the desktop's View colours otherwise
                     visible: root.driving || root.ok(root.sv("sensor", "time_to_arrival"))
                     contentItem: ColumnLayout {
                         PlasmaComponents3.Label {
@@ -768,7 +768,7 @@ PlasmaExtras.Representation {
                     onClicked: Qt.openUrlExternally(modelData[2])
                     contentItem: RowLayout {
                         spacing: Kirigami.Units.smallSpacing
-                        BrandLogo { name: modelData[0]; color: Kirigami.Theme.textColor; Layout.preferredWidth: 15; Layout.preferredHeight: 15 }
+                        BrandLogo { name: modelData[0]; color: Kirigami.Theme.textColor; size: 15; Layout.preferredWidth: 15; Layout.preferredHeight: 15 }
                         PlasmaComponents3.Label { text: modelData[1] }
                     }
                     PlasmaComponents3.ToolTip { text: modelData[2] }
