@@ -914,6 +914,16 @@ final class Store {
     /// Stealth Grey, Ultra Red, Quicksilver) with only the car's shadow. The
     /// car fills the middle of the picture and the shadow sits below it, so
     /// with nothing visible in the middle band, use the drawn car instead.
+    /// The render is mostly empty space around the car: keep the car's box,
+    /// the same crop as the Plasma widget (CarRender.qml).
+    static func cropped(_ img: NSImage) -> NSImage {
+        guard let cg = img.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return img }
+        let sx = Double(cg.width) / 1440, sy = Double(cg.height) / 810
+        let box = CGRect(x: 300 * sx, y: 200 * sy, width: 860 * sx, height: 390 * sy).integral
+        guard let part = cg.cropping(to: box) else { return img }
+        return NSImage(cgImage: part, size: NSSize(width: part.width, height: part.height))
+    }
+
     static func showsCar(_ img: NSImage) -> Bool {
         let w = 64, h = 36
         guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: w, pixelsHigh: h,
@@ -949,7 +959,7 @@ final class Store {
         }
         let used = codes.filter { !$0.isEmpty }
         let file = cacheDir.appendingPathComponent("render_\(model)_\(used.joined(separator: "_")).png")
-        if let img = NSImage(contentsOf: file), Self.showsCar(img) { carImage = img; return }
+        if let img = NSImage(contentsOf: file), Self.showsCar(img) { carImage = Self.cropped(img); return }
         let url = "https://static-assets.tesla.com/configurator/compositor?context=design_studio_2&options="
             + used.map { "$" + $0 }.joined(separator: ",") + "&view=STUD_3QTR&model=\(model)&size=1440&bkba_opt=1"
         guard let u = URL(string: url) else { return }
@@ -966,7 +976,7 @@ final class Store {
             guard let self else { return }
             try? FileManager.default.createDirectory(at: self.cacheDir, withIntermediateDirectories: true)
             try? data.write(to: file)
-            self.carImage = img
+            self.carImage = Self.cropped(img)
         }
     }
 }
