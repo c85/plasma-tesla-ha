@@ -46,6 +46,7 @@ jobs:
             "$app" --preview "$t" --out "previews/$t.png" || echo "no preview for $t"
             "$app" --preview "$t" --out "previews/$t-dark.png" --dark || echo "no dark preview for $t"
           done
+          "$app" --preview overview --asleep --out previews/asleep.png || echo "no asleep preview"
           ls -l previews
       - uses: actions/upload-artifact@v4
         if: github.event_name != 'release'

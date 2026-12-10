@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// `TeslaStatus --preview <tab> --out file.png [--dark]` shows the panel in a
+/// `TeslaStatus --preview <tab> --out file.png [--dark] [--asleep]` shows the panel in a
 /// window with the demo car, saves a picture of it and quits. Used by CI to
 /// check the layout on a real Mac and for README screenshots.
 enum PreviewShot {
@@ -20,6 +20,7 @@ enum PreviewShot {
         var run = Pref.defaults
         run["backend"] = "demo"
         UserDefaults.standard.setVolatileDomain(run, forName: UserDefaults.argumentDomain)
+        Demo.asleep = CommandLine.arguments.contains("--asleep")
     }
 
     @MainActor

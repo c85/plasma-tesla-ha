@@ -1,17 +1,22 @@
 // Made-up vehicle for the "Demo car" data source: for trying the app without an account and for
 // screenshots. No requests for vehicle data; nothing here is a real car. (Port of the widget's DemoData.js.)
 window.Demo = (() => {
+  const preset = window.Demo || {};     // the screenshot script sets { asleep: true } first
   const HOME = { lat: 37.44466, lon: -122.16080 }     // downtown Palo Alto
 
+  // Screenshots of the Wake button (scripts/screenshots.mjs --asleep): the car is asleep, parked
+  // and unplugged, with data from 20 minutes ago.
   function vehicle(nowMs) {
+      const asleep = !!window.Demo.asleep;
       return {
-          state: "online", display_name: "Starlight", vin: "DEMO0000000000000",
+          state: asleep ? "asleep" : "online", display_name: "Starlight", vin: "DEMO0000000000000",
           charge_state: {
-              timestamp: nowMs, battery_level: 64, battery_range: 213.6, charge_limit_soc: 80,
-              charge_limit_soc_min: 50, charge_limit_soc_max: 100, charging_state: "Charging",
-              charge_energy_added: 9.4, charger_power: 11, charger_voltage: 240, charger_actual_current: 46,
-              charge_rate: 36.2, time_to_full_charge: 1.2, charge_port_door_open: true,
-              charge_port_latch: "Engaged", fast_charger_type: "<invalid>", charge_current_request: 48
+              timestamp: asleep ? nowMs - 20 * 60000 : nowMs, battery_level: 64, battery_range: 213.6, charge_limit_soc: 80,
+              charge_limit_soc_min: 50, charge_limit_soc_max: 100, charging_state: asleep ? "Disconnected" : "Charging",
+              charge_energy_added: asleep ? 0 : 9.4, charger_power: asleep ? 0 : 11, charger_voltage: asleep ? 0 : 240,
+              charger_actual_current: asleep ? 0 : 46, charge_rate: asleep ? 0 : 36.2, time_to_full_charge: asleep ? 0 : 1.2,
+              charge_port_door_open: !asleep, charge_port_latch: asleep ? "Disengaged" : "Engaged",
+              fast_charger_type: "<invalid>", charge_current_request: 48
           },
           climate_state: {
               inside_temp: 21.5, outside_temp: 18, driver_temp_setting: 21.5, is_climate_on: false,
@@ -65,5 +70,5 @@ window.Demo = (() => {
       for (let i = 0; i < 6; i++) out.push({ t: Math.round(nowS - 5400 + i * 900), b: Math.round(56 + i * 1.6), c: "charging" })
       return out
   }
-  return { HOME, vehicle, schedules, history };
+  return { HOME, vehicle, schedules, history, asleep: !!preset.asleep };
 })();

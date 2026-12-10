@@ -5,7 +5,9 @@
 // stand-in for the Tauri bridge: demo settings, no token, no Rust side. Only
 // the map tiles and the car picture are downloaded.
 //
-//   node scripts/screenshots.mjs [outDir] [--dark]      (Node 22+)
+//   node scripts/screenshots.mjs [outDir] [--dark] [--asleep]      (Node 22+)
+//
+// --asleep: only the Overview tab, with the car asleep (shows the Wake button), as windows-asleep.png.
 //
 // outDir defaults to ../docs/screenshots. Set BROWSER to pick the browser.
 import { spawn } from "node:child_process";
@@ -18,8 +20,9 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
 const dark = args.includes("--dark");
+const asleep = args.includes("--asleep");
 const outDir = resolve(args.find((a) => !a.startsWith("--")) ?? join(here, "../../docs/screenshots"));
-const tabs = ["overview", "climate", "schedule", "history", "map"];
+const tabs = asleep ? ["overview"] : ["overview", "climate", "schedule", "history", "map"];
 
 const browser = process.env.BROWSER || [
   "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
@@ -52,6 +55,7 @@ const stub = (tab) => `
     history_load: () => "",
     geocode: () => "University Avenue",
   };
+  window.Demo = { asleep: ${asleep} };     // demo.js keeps this flag
   window.__TAURI__ = {
     core: { invoke: async (cmd, a) => (answers[cmd] ? answers[cmd](a || {}) : null) },
     event: {
@@ -121,7 +125,7 @@ try {
     await cdp("Page.navigate", { url: base + "?" + tab });
     await sleep(6000);              // demo data, car picture, map tiles
     const { data } = await cdp("Page.captureScreenshot", { format: "png" });
-    const out = join(outDir, `windows-${tab}${dark ? "-dark" : ""}.png`);
+    const out = join(outDir, `windows-${asleep ? "asleep" : tab}${dark ? "-dark" : ""}.png`);
     writeFileSync(out, Buffer.from(data, "base64"));
     console.log(out);
   }
