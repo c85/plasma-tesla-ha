@@ -910,15 +910,46 @@ final class Store {
         return base.appendingPathComponent("TeslaStatus", isDirectory: true)
     }
 
+    /// Tesla's compositor answers options it can't draw (newer paints such as
+    /// Stealth Grey, Ultra Red, Quicksilver) with only the car's shadow. The
+    /// car fills the middle of the picture and the shadow sits below it, so
+    /// with nothing visible in the middle band, use the drawn car instead.
+    static func showsCar(_ img: NSImage) -> Bool {
+        let w = 64, h = 36
+        guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: w, pixelsHigh: h,
+                                         bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                         colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0),
+              let ctx = NSGraphicsContext(bitmapImageRep: rep) else { return true }
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = ctx
+        img.draw(in: NSRect(x: 0, y: 0, width: w, height: h))
+        NSGraphicsContext.restoreGraphicsState()
+        var hits = 0
+        for y in Int(Double(h) * 0.2)..<Int(Double(h) * 0.55) {   // rows from the top
+            for x in 0..<w {
+                guard let c = rep.colorAt(x: x, y: y) else { continue }
+                let lum = 0.3 * c.redComponent + 0.59 * c.greenComponent + 0.11 * c.blueComponent
+                if c.alphaComponent > 0.5 && lum < 0.85 { hits += 1 }
+            }
+        }
+        return hits > w / 4
+    }
+
     func fetchCarImage() {
         var codes = ["trimCode", "paintCode", "wheelCode", "interiorCode"].map { Pref.str($0) }
         // The demo car shows a Pearl White Model Y unless you've picked your own.
         if Pref.backend == "demo" && codes[1].isEmpty { codes = ["MTY48", "PPSW", "WY19P", "IPB7"] }
         guard Pref.bool("useRender"), !codes[1].isEmpty else { carImage = nil; return }
-        let used = codes.filter { !$0.isEmpty }
         let model = Pref.str("carModel").isEmpty ? "my" : Pref.str("carModel")
+        // Tesla draws the newer paints (Stealth Grey, Ultra Red...) only with a
+        // full set of options; with the paint alone it returns just the shadow.
+        if model == "my" {
+            let fill = ["MTY48", "", "WY19P", "IPB7"]
+            for i in codes.indices where codes[i].isEmpty { codes[i] = fill[i] }
+        }
+        let used = codes.filter { !$0.isEmpty }
         let file = cacheDir.appendingPathComponent("render_\(model)_\(used.joined(separator: "_")).png")
-        if let img = NSImage(contentsOf: file) { carImage = img; return }
+        if let img = NSImage(contentsOf: file), Self.showsCar(img) { carImage = img; return }
         let url = "https://static-assets.tesla.com/configurator/compositor?context=design_studio_2&options="
             + used.map { "$" + $0 }.joined(separator: ",") + "&view=STUD_3QTR&model=\(model)&size=1440&bkba_opt=1"
         guard let u = URL(string: url) else { return }
@@ -927,7 +958,8 @@ final class Store {
             r.setValue("Mozilla/5.0 (tesla-status)", forHTTPHeaderField: "User-Agent")
             let result = try? await URLSession.shared.data(for: r)
             guard let (data, resp) = result.map({ ($0.0, $0.1) }),
-                  (resp as? HTTPURLResponse)?.statusCode == 200, let img = NSImage(data: data) else {
+                  (resp as? HTTPURLResponse)?.statusCode == 200, let img = NSImage(data: data),
+                  Self.showsCar(img) else {
                 self?.carImage = nil
                 return
             }
