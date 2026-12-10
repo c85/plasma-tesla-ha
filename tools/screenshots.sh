@@ -11,7 +11,7 @@ mkdir -p "$repo/docs/screenshots"
 
 for pair in 0:overview 1:climate 2:schedule 3:history 4:map; do
     tab=${pair%%:*}; name=${pair#*:}
-    rm -rf "$work/pkg"; cp -r "$repo/package" "$work/pkg"
+    rm -rf "$work/pkg"; cp -R "$repo/package" "$work/pkg"
     # demo data, a configured car picture, and open on this tab
     sed -i -e 's#<entry name="backend" type="String"><default>[^<]*<#<entry name="backend" type="String"><default>demo<#' \
            -e 's#<entry name="paintCode" type="String"><default>[^<]*<#<entry name="paintCode" type="String"><default>PPSW<#' \
@@ -27,16 +27,26 @@ s = open(p).read()
 s = s.replace("            id: tabs\n", "            id: tabs\n            currentIndex: %s\n" % tab, 1)
 s = s.replace("    // ---------- not connected states ----------",
     "    Rectangle { anchors.fill: parent; z: -1; color: Kirigami.Theme.backgroundColor }\n"
-    "    Timer { running: true; interval: 9000; onTriggered: full.grabToImage(r => r.saveToFile(\"%s\")) }\n"
+    # The viewer stretches the popup to fill its window, so also log the height
+    # Plasma would give it; frame.qml crops to that.
+    "    Timer { running: true; interval: 9000; onTriggered: { console.warn(\"POPUP_HEIGHT \" + Math.ceil(full.Layout.preferredHeight)); full.grabToImage(r => r.saveToFile(\"%s\")) } }\n"
     "    // ---------- not connected states ----------" % out, 1)
 open(p, "w").write(s)
 PY
-    rm -f "$work/raw.png"
-    plasmoidviewer -a "$work/pkg" -f application -s 470x720 >/dev/null 2>&1 &
+    rm -f "$work/raw.png" "$work/viewer.log"
+    export QT_FORCE_STDERR_LOGGING=1  # console output to the log, not the journal
+    # The panel containment, not plasmoidviewer's default desktop one: on Plasma
+    # 6.8 the desktop containment calls corona.isScreenUiReady(), which
+    # plasmoidviewer's shell doesn't have, so the widget never loads.
+    plasmoidviewer -c org.kde.panel -l floating -a "$work/pkg" -f application -s 470x720 >"$work/viewer.log" 2>&1 &
     pid=$!
-    sleep 12
+    # The widget saves its picture 9 s after it opens; allow up to 30 s.
+    i=0
+    while [ ! -s "$work/raw.png" ] && [ $i -lt 30 ]; do sleep 1; i=$((i + 1)); done
+    sleep 1
     kill $pid 2>/dev/null || true
     [ -s "$work/raw.png" ] || { echo "no image for $name" >&2; exit 1; }
-    QT_QPA_PLATFORM=offscreen "$qml" "$repo/tools/frame.qml" -- "$work/raw.png" "$repo/docs/screenshots/$name.png" >/dev/null 2>&1
+    height=$(sed -n 's/.*POPUP_HEIGHT \([0-9]*\).*/\1/p' "$work/viewer.log" | tail -n 1)
+    QT_QPA_PLATFORM=offscreen "$qml" "$repo/tools/frame.qml" -- "${height:-0}" "$work/raw.png" "$repo/docs/screenshots/$name.png" >/dev/null 2>&1
     echo "docs/screenshots/$name.png"
 done
