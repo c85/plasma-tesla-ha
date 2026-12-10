@@ -90,11 +90,13 @@ PlasmaExtras.Representation {
                     elide: Text.ElideRight
                 }
             }
-            PlasmaComponents3.ToolButton {
+            // Same as the Mac and Windows apps: power icon and "Wake", highlighted while
+            // it waits for the confirming second click.
+            SoftButton {
                 visible: !root.awake && root.has("button", "wake")
-                icon.name: "system-run"
-                text: full.armed === "wake" ? i18n("Wake?") : ""
-                display: full.armed === "wake" ? QQC2.AbstractButton.TextBesideIcon : QQC2.AbstractButton.IconOnly
+                icon.name: "system-shutdown"
+                text: full.armed === "wake" ? i18n("Wake?") : i18n("Wake")
+                checked: full.armed === "wake"
                 enabled: root.connState === "live" && !root.isBusy("wake")
                 onClicked: if (full.confirm("wake", true)) root.wake()
                 PlasmaComponents3.ToolTip { text: i18n("Wake the car to refresh its data (click twice)") }
