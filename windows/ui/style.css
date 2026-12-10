@@ -135,6 +135,13 @@ footer { display: flex; align-items: center; gap: 6px; padding: 6px 12px; border
 .big { font-size: 28px; font-weight: 600; line-height: 1.15; }
 .big.hot { color: var(--neg); }
 .center { text-align: center; }
+/* Wake: the IEC power symbol (⏻), drawn in the text colour */
+button.wake { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.power {
+  width: 13px; height: 13px; flex: none; background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1.5v6M4.3 3.7a5.6 5.6 0 1 0 7.4 0' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1.5v6M4.3 3.7a5.6 5.6 0 1 0 7.4 0' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
+}
 button.round { width: 32px; height: 32px; border-radius: 50%; padding: 0; font-size: 18px; line-height: 1; }
 .seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
 .seg small { color: var(--muted); }

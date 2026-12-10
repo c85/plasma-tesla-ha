@@ -93,10 +93,13 @@
       h("div", { class: "title" },
         h("div", { class: "name" }, h("h1", null, m.carName), pill),
         h("div", { class: "sub ellipsis" }, m.statusLine)),
+      // Same as the Mac and Linux versions: power icon and "Wake", highlighted while it waits
+      // for the confirming second click.
       !m.awake && T.has("button", "wake") && h("button", {
-        class: "ghost", disabled: !live() || T.isBusy("wake"), title: "Wake the car to refresh its data (click twice)",
+        class: "wake", "aria-pressed": String(ui.armed === "wake"), disabled: !live() || T.isBusy("wake"),
+        title: "Wake the car to refresh its data (click twice)",
         onclick: () => { if (confirmed("wake", true)) T.wake(); },
-      }, ui.armed === "wake" ? "Wake?" : "Wake"),
+      }, h("span", { class: "power", "aria-hidden": "true" }), ui.armed === "wake" ? "Wake?" : "Wake"),
       h("button", { class: "ghost", title: "Settings", onclick: openSettings }, "Settings"));
   }
   function footer(m) {
