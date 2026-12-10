@@ -626,6 +626,7 @@ PlasmoidItem {
         homeLat: parseFloat(Plasmoid.configuration.homeLat)
         homeLon: parseFloat(Plasmoid.configuration.homeLon)
         fast: root.expanded
+        demoAsleep: !!Plasmoid.configuration.demoAsleep
         onConnected: if (root.connState !== "live") { root.connState = "live"; root.lastError = ""; root.loadHistory() }
         onSnapshot: (entities, asOf) => root.applySnapshot(entities, asOf)
         onFailed: (message, fatal) => {

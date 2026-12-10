@@ -5,6 +5,8 @@
   <kcfgfile name=""/>
   <group name="General">
     <entry name="backend" type="String"><default>ha</default></entry>
+    <!-- backend=demo only: the demo car asleep (shows the Wake button). For screenshots; not in the settings page. -->
+    <entry name="demoAsleep" type="Bool"><default>false</default></entry>
     <entry name="haUrl" type="String"><default></default></entry>
     <entry name="vehiclePrefix" type="String"><default></default></entry>
     <entry name="vehicleId" type="String"><default></default></entry>

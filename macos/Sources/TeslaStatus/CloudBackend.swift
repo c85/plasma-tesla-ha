@@ -160,10 +160,10 @@ final class CloudBackend {
         if service == "demo" {
             let d = Demo.vehicle(now: Date())
             raw = d
-            online = true
+            online = !Demo.asleep
             displayName = d.str("display_name") ?? "Demo"
             onConnected()
-            onSnapshot(translate(d), Date().timeIntervalSince1970)
+            onSnapshot(translate(d), dataTime(d))
             return interval()
         }
         let endpoints = urlEncode("charge_state;climate_state;closures_state;drive_state;gui_settings;location_data;vehicle_config;vehicle_state")

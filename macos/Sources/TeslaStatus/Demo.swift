@@ -4,16 +4,21 @@ import Foundation
 /// No network requests; nothing here is a real car.
 enum Demo {
     static let homeLat = 37.44466, homeLon = -122.16080     // downtown Palo Alto
+    /// Screenshots of the Wake button (`--preview ... --asleep`): the car is asleep,
+    /// parked and unplugged, with data from 20 minutes ago.
+    nonisolated(unsafe) static var asleep = false
 
     static func vehicle(now: Date) -> JSONObject {
-        [
-            "state": "online", "display_name": "Starlight", "vin": "DEMO0000000000000",
+        let ts = (asleep ? now.addingTimeInterval(-20 * 60) : now).timeIntervalSince1970 * 1000
+        return [
+            "state": asleep ? "asleep" : "online", "display_name": "Starlight", "vin": "DEMO0000000000000",
             "charge_state": [
-                "timestamp": now.timeIntervalSince1970 * 1000, "battery_level": 64, "battery_range": 213.6,
+                "timestamp": ts, "battery_level": 64, "battery_range": 213.6,
                 "charge_limit_soc": 80, "charge_limit_soc_min": 50, "charge_limit_soc_max": 100,
-                "charging_state": "Charging", "charge_energy_added": 9.4, "charger_power": 11,
-                "charger_voltage": 240, "charger_actual_current": 46, "charge_rate": 36.2,
-                "time_to_full_charge": 1.2, "charge_port_door_open": true, "charge_port_latch": "Engaged",
+                "charging_state": asleep ? "Disconnected" : "Charging", "charge_energy_added": asleep ? 0 : 9.4,
+                "charger_power": asleep ? 0 : 11,
+                "charger_voltage": asleep ? 0 : 240, "charger_actual_current": asleep ? 0 : 46, "charge_rate": asleep ? 0 : 36.2,
+                "time_to_full_charge": asleep ? 0 : 1.2, "charge_port_door_open": !asleep, "charge_port_latch": asleep ? "Disengaged" : "Engaged",
                 "fast_charger_type": "<invalid>", "charge_current_request": 48,
             ] as JSONObject,
             "climate_state": [
@@ -22,7 +27,7 @@ enum Demo {
                 "seat_heater_left": 1, "seat_heater_right": 0, "steering_wheel_heat_level": 0, "defrost_mode": 0,
                 "is_preconditioning": false,
             ] as JSONObject,
-            "drive_state": ["latitude": homeLat, "longitude": homeLon, "power": -11] as JSONObject,
+            "drive_state": ["latitude": homeLat, "longitude": homeLon, "power": asleep ? 0 : -11] as JSONObject,
             "vehicle_state": [
                 "locked": true, "sentry_mode": false, "df": 0, "dr": 0, "pf": 0, "pr": 0,
                 "fd_window": 0, "fp_window": 0, "rd_window": 0, "rp_window": 0, "ft": 0, "rt": 0,

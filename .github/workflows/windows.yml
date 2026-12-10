@@ -49,6 +49,7 @@ jobs:
         run: |
           node scripts/screenshots.mjs previews
           node scripts/screenshots.mjs previews --dark
+          node scripts/screenshots.mjs previews --asleep
       - uses: actions/upload-artifact@v4
         if: github.event_name != 'release'
         with:

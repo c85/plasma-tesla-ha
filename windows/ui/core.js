@@ -652,10 +652,10 @@
     if (!rest.activeVin) return listVehicles();
     if (backend() === "demo") {
       rest.raw = Demo.vehicle(Date.now());
-      rest.online = true;
+      rest.online = !Demo.asleep;
       rest.displayName = rest.raw.display_name;
       restConnected();
-      applySnapshot(translate(rest.raw), nowS());
+      applySnapshot(translate(rest.raw), dataTime(rest.raw));
       return restSchedule();
     }
     const tessie = backend() === "tessie";

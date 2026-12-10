@@ -6,15 +6,19 @@
 
 const HOME = { lat: 37.44466, lon: -122.16080 }     // downtown Palo Alto
 
-function vehicle(nowMs) {
+// asleep (the hidden demoAsleep setting, for the Wake button screenshot): the car
+// is asleep, parked and unplugged, with data from 20 minutes ago. Same as the Mac
+// and Windows apps' demo car.
+function vehicle(nowMs, asleep) {
     return {
-        state: "online", display_name: "Starlight", vin: "DEMO0000000000000",
+        state: asleep ? "asleep" : "online", display_name: "Starlight", vin: "DEMO0000000000000",
         charge_state: {
-            timestamp: nowMs, battery_level: 64, battery_range: 213.6, charge_limit_soc: 80,
-            charge_limit_soc_min: 50, charge_limit_soc_max: 100, charging_state: "Charging",
-            charge_energy_added: 9.4, charger_power: 11, charger_voltage: 240, charger_actual_current: 46,
-            charge_rate: 36.2, time_to_full_charge: 1.2, charge_port_door_open: true,
-            charge_port_latch: "Engaged", fast_charger_type: "<invalid>", charge_current_request: 48
+            timestamp: asleep ? nowMs - 20 * 60000 : nowMs, battery_level: 64, battery_range: 213.6, charge_limit_soc: 80,
+            charge_limit_soc_min: 50, charge_limit_soc_max: 100, charging_state: asleep ? "Disconnected" : "Charging",
+            charge_energy_added: asleep ? 0 : 9.4, charger_power: asleep ? 0 : 11, charger_voltage: asleep ? 0 : 240,
+            charger_actual_current: asleep ? 0 : 46, charge_rate: asleep ? 0 : 36.2, time_to_full_charge: asleep ? 0 : 1.2,
+            charge_port_door_open: !asleep, charge_port_latch: asleep ? "Disengaged" : "Engaged",
+            fast_charger_type: "<invalid>", charge_current_request: 48
         },
         climate_state: {
             inside_temp: 21.5, outside_temp: 18, driver_temp_setting: 21.5, is_climate_on: false,
@@ -22,7 +26,7 @@ function vehicle(nowMs) {
             seat_heater_left: 1, seat_heater_right: 0, steering_wheel_heat_level: 0, defrost_mode: 0,
             is_preconditioning: false
         },
-        drive_state: { latitude: HOME.lat, longitude: HOME.lon, shift_state: null, speed: null, power: -11 },
+        drive_state: { latitude: HOME.lat, longitude: HOME.lon, shift_state: null, speed: null, power: asleep ? 0 : -11 },
         vehicle_state: {
             locked: true, sentry_mode: false, df: 0, dr: 0, pf: 0, pr: 0,
             fd_window: 0, fp_window: 0, rd_window: 0, rp_window: 0, ft: 0, rt: 0,

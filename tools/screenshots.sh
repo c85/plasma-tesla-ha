@@ -13,18 +13,12 @@ for pair in 0:overview 0:overview-asleep 1:climate 2:schedule 3:history 4:map; d
     tab=${pair%%:*}; name=${pair#*:}
     rm -rf "$work/pkg"; cp -R "$repo/package" "$work/pkg"
     if [ "$name" = overview-asleep ]; then
-        # The demo car asleep, which shows the Wake button: offline, parked and
-        # unplugged (a car doesn't sleep while it charges).
-        sed -i 's/^\( *\)online = true$/\1online = false/' "$work/pkg/contents/ui/RestBackend.qml"
-        sed -i -e 's/charging_state: "Charging"/charging_state: "Disconnected"/' \
-               -e 's/charger_power: 11, charger_voltage: 240, charger_actual_current: 46/charger_power: 0, charger_voltage: 0, charger_actual_current: 0/' \
-               -e 's/charge_rate: 36.2, time_to_full_charge: 1.2, charge_port_door_open: true/charge_rate: 0, time_to_full_charge: 0, charge_port_door_open: false/' \
-               -e 's/power: -11 }/power: 0 }/' \
-               "$work/pkg/contents/ui/DemoData.js"
-        if ! grep -q 'online = false' "$work/pkg/contents/ui/RestBackend.qml" ||
-           ! grep -q '"Disconnected"' "$work/pkg/contents/ui/DemoData.js"; then
-            echo "couldn't put the demo car to sleep" >&2; exit 1
-        fi
+        # The demo car asleep (parked, unplugged, data from 20 minutes ago), which
+        # shows the Wake button: the hidden demoAsleep setting.
+        sed -i 's#<entry name="demoAsleep" type="Bool"><default>false<#<entry name="demoAsleep" type="Bool"><default>true<#' \
+            "$work/pkg/contents/config/main.xml"
+        grep -q '<entry name="demoAsleep" type="Bool"><default>true<' "$work/pkg/contents/config/main.xml" ||
+            { echo "couldn't put the demo car to sleep" >&2; exit 1; }
     fi
     # demo data, a configured car picture, and open on this tab
     sed -i -e 's#<entry name="backend" type="String"><default>[^<]*<#<entry name="backend" type="String"><default>demo<#' \
