@@ -4,17 +4,17 @@ import Foundation
 enum Pref {
     static let d = UserDefaults.standard
 
-    static func register() {
-        d.register(defaults: [
-            "backend": "ha", "haUrl": "", "vehiclePrefix": "", "vehicleId": "", "tokenRev": 0,
-            "homeLat": "", "homeLon": "",
-            "paintColor": "#5f6266", "useRender": true, "carModel": "my",
-            "paintCode": "", "trimCode": "", "wheelCode": "", "interiorCode": "",
-            "menuShowRange": false, "showMap": true, "electricityRate": 0.15, "homelinkRadius": 300,
-            "confirmUnlock": true, "notifyChargeDone": true, "notifyLeftOpen": true, "notifyHotCabin": true,
-            "hotCabinThreshold": 105,
-        ])
-    }
+    static func register() { d.register(defaults: defaults) }
+
+    static let defaults: [String: Any] = [
+        "backend": "ha", "haUrl": "", "vehiclePrefix": "", "vehicleId": "", "tokenRev": 0,
+        "homeLat": "", "homeLon": "",
+        "paintColor": "#5f6266", "useRender": true, "carModel": "my",
+        "paintCode": "", "trimCode": "", "wheelCode": "", "interiorCode": "",
+        "menuShowRange": false, "showMap": true, "electricityRate": 0.15, "homelinkRadius": 300,
+        "confirmUnlock": true, "notifyChargeDone": true, "notifyLeftOpen": true, "notifyHotCabin": true,
+        "hotCabinThreshold": 105,
+    ]
 
     static func str(_ k: String) -> String { (d.string(forKey: k) ?? "").trimmingCharacters(in: .whitespaces) }
     static func bool(_ k: String) -> Bool { d.bool(forKey: k) }

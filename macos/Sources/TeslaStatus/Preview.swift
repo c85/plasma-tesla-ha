@@ -13,9 +13,13 @@ enum PreviewShot {
         return a[i + 1]
     }
 
-    /// Before the Store exists: use the demo car.
+    /// Before the Store exists: use the demo car with default settings. These
+    /// go in the argument domain, which overrides saved settings for this run
+    /// only, so a preview never changes the Mac's own setup.
     static func prepare() {
-        UserDefaults.standard.set("demo", forKey: "backend")
+        var run = Pref.defaults
+        run["backend"] = "demo"
+        UserDefaults.standard.setVolatileDomain(run, forName: UserDefaults.argumentDomain)
     }
 
     @MainActor
