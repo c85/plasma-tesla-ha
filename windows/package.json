@@ -1,0 +1,16 @@
+{
+  "name": "tesla-status",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Tesla status and controls in the Windows system tray, via Home Assistant, Tessie or Teslemetry",
+  "scripts": {
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "icons": "node scripts/make-icons.mjs && tauri icon src-tauri/icons/source.png",
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}
