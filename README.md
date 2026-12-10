@@ -71,8 +71,8 @@ kpackagetool6 -t Plasma/Applet -i tesla-status-*.plasmoid
 Or install from source:
 
 ```sh
-git clone https://github.com/c85/plasma-tesla-ha
-kpackagetool6 -t Plasma/Applet -i plasma-tesla-ha/package
+git clone https://github.com/c85/tesla-status
+kpackagetool6 -t Plasma/Applet -i tesla-status/package
 ```
 
 To update later, run the same command with `-u` instead of `-i`.
@@ -85,7 +85,7 @@ A native menu bar app with the same tabs, data sources and schedules as the widg
 
 <p align="center"><img src="docs/screenshots/macos-overview.png" alt="The Mac app's panel, Overview tab" width="420"></p>
 
-1. Download `TeslaStatus-macOS.zip` from the [latest release](https://github.com/c85/plasma-tesla-ha/releases/latest), unzip it and move **Tesla Status** to your Applications folder.
+1. Download `TeslaStatus-macOS.zip` from the [latest release](https://github.com/c85/tesla-status/releases/latest), unzip it and move **Tesla Status** to your Applications folder.
 2. Open it. The app isn't notarized by Apple (that needs a paid developer account), so macOS blocks the first launch:
    - **macOS 15 or later:** open **System Settings → Privacy & Security**, scroll down and click **Open Anyway** next to "Tesla Status".
    - **macOS 14:** right-click the app, choose **Open**, then **Open** again.

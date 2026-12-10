@@ -12,8 +12,8 @@
         "License": "GPL-2.0+",
         "Name": "Tesla Status",
         "Version": "2.1.2",
-        "Website": "https://github.com/c85/plasma-tesla-ha",
-        "BugReportUrl": "https://github.com/c85/plasma-tesla-ha/issues"
+        "Website": "https://github.com/c85/tesla-status",
+        "BugReportUrl": "https://github.com/c85/tesla-status/issues"
     },
     "KPackageStructure": "Plasma/Applet",
     "X-Plasma-API-Minimum-Version": "6.0"
