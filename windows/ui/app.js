@@ -47,9 +47,28 @@
   const stat = (label, value) => h("div", { class: "stat" }, h("span", { class: "lbl" }, label), h("span", { class: "val" }, value));
   const live = () => T.connState === "live";
   const errMsg = (e) => (e && e.message) || String(e);
-  // A command button: disabled while not connected or while its own command runs.
-  function act(label, busyKey, onclick, extra = {}) {
-    return h("button", { class: "act", disabled: !live() || T.isBusy(busyKey), onclick, ...extra }, label);
+  // A Fluent icon (icons.js), drawn in the text colour.
+  function icon(name) {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 20 20");
+    svg.setAttribute("class", "icon");
+    svg.setAttribute("aria-hidden", "true");
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", Icons[name]);
+    svg.append(path);
+    return svg;
+  }
+  // A button with an icon and a label (or only an icon: give it a title, which is also its name).
+  function btn(name, label, props = {}) {
+    const p = { ...props, class: "ic" + (props.class ? " " + props.class : "") };
+    if (!label && p.title) p["aria-label"] = p.title;
+    return h("button", p, icon(name), label && h("span", { class: "label" }, label));
+  }
+  // A command button: disabled while not connected or while its own command runs, and highlighted
+  // while it waits for a confirming second click (armedKey).
+  function act(name, label, busyKey, onclick, extra = {}, armedKey = "") {
+    return btn(name, label, { disabled: !live() || T.isBusy(busyKey), onclick,
+      "aria-pressed": armedKey ? String(ui.armed === armedKey) : null, ...extra });
   }
   const openUrl = (url) => invoke("open_url", { url }).catch(() => {});
 
@@ -75,11 +94,12 @@
     const needsSetup = T.connState === "notoken" || T.connState === "setup";
     const title = needsSetup ? "Connect your Tesla" : T.connState === "error" ? `Can't connect to ${T.sourceName()}` : `Connecting to ${T.sourceName()}…`;
     return h("div", { class: "placeholder" },
+      icon(T.connState === "error" ? "warning" : "car"),
       h("h2", null, title),
       T.lastError && h("p", null, T.lastError),
       h("div", { class: "row" },
-        !needsSetup && h("button", { onclick: () => T.reconnect() }, "Retry"),
-        h("button", { class: needsSetup ? "primary" : "", onclick: openSettings }, "Open settings…")));
+        h("button", { class: "ic", onclick: openSettings }, icon("settings"), "Open settings…"),
+        !needsSetup && btn("retry", "Retry", { onclick: () => T.reconnect() })));
   }
 
   // ---- header and footer -----------------------------------------------------------------------
@@ -95,12 +115,12 @@
         h("div", { class: "sub ellipsis" }, m.statusLine)),
       // Same as the Mac and Linux versions: power icon and "Wake", highlighted while it waits
       // for the confirming second click.
-      !m.awake && T.has("button", "wake") && h("button", {
-        class: "wake", "aria-pressed": String(ui.armed === "wake"), disabled: !live() || T.isBusy("wake"),
+      !m.awake && T.has("button", "wake") && btn("power", ui.armed === "wake" ? "Wake?" : "Wake", {
+        "aria-pressed": String(ui.armed === "wake"), disabled: !live() || T.isBusy("wake"),
         title: "Wake the car to refresh its data (click twice)",
         onclick: () => { if (confirmed("wake", true)) T.wake(); },
-      }, h("span", { class: "power", "aria-hidden": "true" }), ui.armed === "wake" ? "Wake?" : "Wake"),
-      h("button", { class: "ghost", title: "Settings", onclick: openSettings }, "Settings"));
+      }),
+      btn("settings", "", { class: "ghost", title: "Settings", onclick: openSettings }));
   }
   function footer(m) {
     const v = T.attr("update", "update", "installed_version");
@@ -129,7 +149,7 @@
     }
     const url = T.carImageUrl();
     const useImg = url && !ui.imgFailed[url];
-    const badge = (text, tone) => h("span", { class: "badge " + (tone || "") }, text);
+    const badge = (text, tone, name) => h("span", { class: "badge " + (tone || "") }, name && icon(name), text);
     let pic;
     if (useImg) {
       if (imgCache.url !== url) {
@@ -148,13 +168,13 @@
     const unit = T.unit("sensor", "tire_pressure_front_left") || "psi";
     return h("div", { class: "car" },
       h("div", { class: "badges" },
-        m.driving && badge("Driving", "good"),
-        m.bodyKnown && badge(m.locked ? "Locked" : "Unlocked", m.locked ? "" : "warn"),
-        m.sentry && badge("Sentry"),
-        m.pluggedIn && badge(m.charging ? "Charging" : "Plugged in", m.charging ? "good" : "")),
+        m.driving && badge("Driving", "good", "car"),
+        m.bodyKnown && badge(m.locked ? "Locked" : "Unlocked", m.locked ? "" : "warn", m.locked ? "lock" : "unlock"),
+        m.sentry && badge("Sentry", "", "record"),
+        m.pluggedIn && badge(m.charging ? "Charging" : "Plugged in", m.charging ? "good" : "", m.charging ? "bolt" : "plug")),
       // Negative delay keeps the motion continuous across re-renders, which rebuild the DOM.
       h("div", { class: "pic" + (m.driving ? " moving" : ""), style: m.driving ? `animation-delay:-${Date.now() % 1200}ms` : null }, pic),
-      useImg && m.openings.length > 0 && h("div", { class: "badges" }, m.openings.map((o) => badge(`${o.label} open`, "warn"))),
+      useImg && m.openings.length > 0 && h("div", { class: "badges" }, m.openings.map((o) => badge(`${o.label} open`, "warn", "warning"))),
       useImg && Object.keys(tires).length > 0 && h("div", { class: "tires" + (m.tireWarn ? " warn" : "") },
         ["fl", "fr", "rl", "rr"].map((k) => h("span", null, h("i", null, k.toUpperCase()), " ", tires[k] || "–")), h("i", null, unit)));
   }
@@ -171,7 +191,7 @@
           !isNaN(m.chargeLimit) && h("div", { class: "small" }, `limit ${Math.round(m.chargeLimit)}%`))),
       carCard(m));
 
-    const warn = m.warnings.length > 0 && h("div", { class: "msg warn" },
+    const warn = m.warnings.length > 0 && h("div", { class: "msg warn" }, icon("warning"),
       h("span", null, m.warnings.join(" · ")),
       m.hotCabin && h("button", { onclick: () => T.climateOnNow() }, "Cool it down"));
 
@@ -190,19 +210,19 @@
         onchange: (e) => { if (+e.target.value !== m.chargeLimit) T.setChargeLimit(+e.target.value); },
       });
       charge = h("section", { class: "card" },
-        h("div", { class: "card-title" }, title),
+        h("div", { class: "card-title" }, icon("bolt"), h("span", { class: "ellipsis" }, title)),
         h("div", { class: "grid4" },
           stat("Power", fmt(T.num("sensor", "charger_power"), 1, "kW")),
           stat("Added", fmt(m.energyAdded, 1, "kWh")),
           stat("Cost", m.costApplies ? "≈ " + T.money(m.sessionCost) : m.fastCharging ? "Billed by Tesla" : "Away"),
           stat("Rate", fmt(T.num("sensor", "charge_rate"), 0, T.unit("sensor", "charge_rate")))),
         h("div", { class: "row" }, h("span", { class: "lbl" }, "Limit"), slider, limitVal,
-          h("button", { disabled: !live() || T.isBusy("charge") || s === "disconnected" || s === "complete", onclick: () => T.toggleCharging() },
-            m.charging ? "Stop" : "Start")));
+          btn(m.charging ? "stop" : "play", m.charging ? "Stop" : "Start",
+            { disabled: !live() || T.isBusy("charge") || s === "disconnected" || s === "complete", onclick: () => T.toggleCharging() })));
     }
 
     const drive = (m.driving || T.ok(T.sv("sensor", "time_to_arrival"))) && h("section", { class: "card" },
-      T.ok(T.sv("sensor", "destination")) && h("div", { class: "card-title ellipsis" }, "To " + T.sv("sensor", "destination")),
+      T.ok(T.sv("sensor", "destination")) && h("div", { class: "card-title" }, icon("location"), h("span", { class: "ellipsis" }, "To " + T.sv("sensor", "destination"))),
       h("div", { class: "grid4" },
         stat("Speed", fmt(T.num("sensor", "speed"), 0, T.unit("sensor", "speed"))),
         stat("Power", fmt(T.num("sensor", "power"), 0, "kW")),
@@ -228,24 +248,24 @@
     const buttons = h("div", { class: "actions" },
       // Lock state known: one toggle. Unknown (no report since an HA reload): both, so the car is never uncontrollable.
       m.bodyKnown
-        ? act(m.locked ? unlockLabel : "Lock", "lock", () => {
+        ? act(m.locked ? "unlock" : "lock", m.locked ? unlockLabel : "Lock", "lock", () => {
             if (!m.locked) T.callService("lock", "lock", lockE, null, "lock");
             else if (askUnlock()) T.callService("lock", "unlock", lockE, null, "lock");
-          })
-        : [act("Lock", "lock", () => T.callService("lock", "lock", lockE, null, "lock")),
-           act(unlockLabel, "lock", () => { if (askUnlock()) T.callService("lock", "unlock", lockE, null, "lock"); })],
-      act(m.climateOn ? "Climate off" : "Climate on", "climate", () => T.toggleClimate()),
-      act(m.sentry ? "Sentry off" : "Sentry on", "sentry", () => T.toggleSentry()),
-      act(T.sv("cover", "charge_port_door") === "open" ? "Close port" : "Open port", "port", () => T.toggleChargePort()),
+          }, {}, m.locked ? "unlock" : "")
+        : [act("lock", "Lock", "lock", () => T.callService("lock", "lock", lockE, null, "lock")),
+           act("unlock", unlockLabel, "lock", () => { if (askUnlock()) T.callService("lock", "unlock", lockE, null, "lock"); }, {}, "unlock")],
+      act("temperature", m.climateOn ? "Climate off" : "Climate on", "climate", () => T.toggleClimate()),
+      act("video", m.sentry ? "Sentry off" : "Sentry on", "sentry", () => T.toggleSentry()),
+      act("plug", T.sv("cover", "charge_port_door") === "open" ? "Close port" : "Open port", "port", () => T.toggleChargePort()),
       // The frunk can only be opened remotely (it's closed by hand).
-      act(frunkOpen ? "Frunk open" : ui.armed === "frunk" ? "Confirm frunk" : "Open frunk", "frunk",
-        () => { if (confirmed("frunk", true)) T.callService("cover", "open_cover", frunkE, null, "frunk"); }, frunkOpen ? { disabled: true } : {}),
+      act("up", frunkOpen ? "Frunk open" : ui.armed === "frunk" ? "Confirm frunk" : "Open frunk", "frunk",
+        () => { if (confirmed("frunk", true)) T.callService("cover", "open_cover", frunkE, null, "frunk"); }, frunkOpen ? { disabled: true } : {}, "frunk"),
       // Power liftgate: open and close; state unknown -> both.
-      m.bodyKnown ? act(trunkOpen ? "Close trunk" : trunkLabel, "trunk", trunkOpen ? closeTrunk : openTrunk)
-        : [act(trunkLabel, "trunk", openTrunk), act("Close trunk", "trunk", closeTrunk)],
-      act("Flash lights", "flash", () => T.flashLights()),
+      m.bodyKnown ? act(trunkOpen ? "down" : "up", trunkOpen ? "Close trunk" : trunkLabel, "trunk", trunkOpen ? closeTrunk : openTrunk, {}, trunkOpen ? "" : "trunk")
+        : [act("up", trunkLabel, "trunk", openTrunk, {}, "trunk"), act("down", "Close trunk", "trunk", closeTrunk)],
+      act("flashlight", "Flash lights", "flash", () => T.flashLights()),
       m.nearHome && T.has("button", "homelink") &&
-        act(ui.armed === "garage" ? "Confirm garage" : "Garage", "homelink", () => { if (confirmed("garage", true)) T.homelink(); }));
+        act("home", ui.armed === "garage" ? "Confirm garage" : "Garage", "homelink", () => { if (confirmed("garage", true)) T.homelink(); }, {}, "garage"));
 
     return [top, warn, charge, drive, stats, buttons];
   }
@@ -263,20 +283,20 @@
           h("div", { class: "big" + (m.hotCabin ? " hot" : "") }, fmt(m.insideTemp, 0, "") + "°"),
           h("div", { class: "lbl" }, `Outside ${fmt(T.num("sensor", "outside_temperature"), 0, "")}°`)),
         h("span", { class: "spacer" }),
-        h("button", { class: "round", disabled: tempBusy, title: "Cooler", "aria-label": "Cooler", onclick: () => T.setTemp(m.targetTemp - 1) }, "−"),
+        btn("subtract", "", { class: "sq", disabled: tempBusy, title: "Cooler", onclick: () => T.setTemp(m.targetTemp - 1) }),
         h("div", { class: "center" }, h("div", { class: "lbl" }, "Set to"), h("div", { class: "big" }, fmt(m.targetTemp, 0, "") + "°")),
-        h("button", { class: "round", disabled: tempBusy, title: "Warmer", "aria-label": "Warmer", onclick: () => T.setTemp(m.targetTemp + 1) }, "+"),
+        btn("add", "", { class: "sq", disabled: tempBusy, title: "Warmer", onclick: () => T.setTemp(m.targetTemp + 1) }),
         h("label", { class: "switch", title: m.climateOn ? "Turn climate off" : "Turn climate on" },
           h("input", { type: "checkbox", role: "switch", checked: m.climateOn, disabled: !live() || T.isBusy("climate"), onchange: () => T.toggleClimate(), "aria-label": "Climate" }),
           h("span", null))),
-      m.hotCabin && h("div", { class: "msg bad" }, h("span", null, `Cabin is above ${Math.round(m.hotThreshold)}${m.tempUnit} with climate off.`),
+      m.hotCabin && h("div", { class: "msg bad" }, icon("temperature"), h("span", null, `Cabin is above ${Math.round(m.hotThreshold)}${m.tempUnit} with climate off.`),
         h("button", { onclick: () => T.climateOnNow() }, "Cool it down")),
       h("div", { class: "lbl" }, "Mode"),
-      h("div", { class: "seg" }, [["off", "Normal"], ["keep", "Keep"], ["dog", "Pet"], ["camp", "Camp"]]
+      h("div", { class: "seg" }, [["off", "Normal", "temperature"], ["keep", "Keep", "clock"], ["dog", "Dog", "dog"], ["camp", "Camp", "tent"]]
         .filter(([k]) => k === "off" || presets.indexOf(k) >= 0)
-        .map(([k, label]) => h("button", {
+        .map(([k, label, name]) => btn(name, label, {
           "aria-pressed": String(m.climateOn && m.climatePreset === k), disabled: !live() || T.isBusy("climate"), onclick: () => T.setPreset(k),
-        }, label))),
+        }))),
       h("div", { class: "lbl" }, "Heaters"),
       h("div", { class: "seg" },
         heaters.map(([k, label]) => {
@@ -322,17 +342,17 @@
     if (ui.editing) return scheduleEditor(m);
     // Load when the tab is first shown or the connection comes back.
     if (live() && !S.loaded && !S.loading && !S.error) setTimeout(() => S.refresh(), 0);
-    const kinds = [["charge", "Charging", S.charge], ["precondition", "Departure", S.precondition]];
+    const kinds = [["charge", "Charging", S.charge, "bolt"], ["precondition", "Departure", S.precondition, "temperature"]];
     return [
       h("p", { class: "note" }, T.isHA()
         ? "Run by Home Assistant automations, not the car's own schedules, so they won't appear in the Tesla app. Leave scheduled charging off in the app so the two don't conflict."
         : "The car's own schedules, the same ones the Tesla app shows."),
-      S.error && h("div", { class: "msg warn" }, h("span", null, S.error),
-        !T.isHA() && !m.awake && h("button", { onclick: () => { T.wake(); setTimeout(() => S.refresh(), 30000); } }, "Wake car"),
-        h("button", { onclick: () => S.refresh() }, "Retry")),
-      kinds.map(([kind, title, items]) => h("section", { class: "sched" },
-        h("div", { class: "row" }, h("b", { class: "spacer" }, title),
-          h("button", { class: "ghost", disabled: !live() || !S.loaded || items.length >= S.maxPerKind, onclick: () => edit(S.blank(kind)) }, "+ Add")),
+      S.error && h("div", { class: "msg warn" }, icon("warning"), h("span", null, S.error),
+        !T.isHA() && !m.awake && btn("power", "Wake car", { onclick: () => { T.wake(); setTimeout(() => S.refresh(), 30000); } }),
+        btn("retry", "Retry", { onclick: () => S.refresh() })),
+      kinds.map(([kind, title, items, name]) => h("section", { class: "sched" },
+        h("div", { class: "row" }, h("div", { class: "head spacer" }, icon(name), title),
+          btn("add", "Add", { disabled: !live() || !S.loaded || items.length >= S.maxPerKind, onclick: () => edit(S.blank(kind)) })),
         S.loaded && items.length === 0 && h("p", { class: "note" }, kind === "charge" ? "No charging schedules" : "No departure schedules"),
         items.map((s) => h("div", { class: "item" + (s.enabled ? "" : " off") },
           h("div", { class: "spacer" },
@@ -342,7 +362,7 @@
           h("label", { class: "switch", title: s.enabled ? "On" : "Off" },
             h("input", { type: "checkbox", role: "switch", checked: s.enabled, disabled: S.busyId !== "", "aria-label": `${s.name} on`, onchange: (e) => S.setEnabled(s, e.target.checked) }),
             h("span", null)),
-          h("button", { class: "ghost", disabled: S.busyId !== "", onclick: () => edit(s) }, "Edit"))))),
+          btn("edit", "", { class: "sq", title: "Edit", disabled: S.busyId !== "", onclick: () => edit(s) }))))),
       S.loading && h("p", { class: "note" }, h("span", { class: "spinner" }), " Loading schedules…"),
     ];
   }
@@ -388,19 +408,19 @@
             h("span", { class: "lbl" }, m.tempUnit))],
       T.isHA() && h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!e.homeOnly, onchange: (ev) => set("homeOnly", ev.target.checked) }), "Only when the car is at home"),
       h("p", { class: "note" }, note),
-      S.error && h("div", { class: "msg warn" }, h("span", null, S.error)),
+      S.error && h("div", { class: "msg warn" }, icon("warning"), h("span", null, S.error)),
       h("div", { class: "row" },
-        e.id !== null && h("button", { disabled: S.busyId !== "", onclick: () => {
+        e.id !== null && btn("delete", ui.confirmDelete ? "Really delete?" : "Delete", { "aria-pressed": String(ui.confirmDelete), disabled: S.busyId !== "", onclick: () => {
           if (!ui.confirmDelete) { ui.confirmDelete = true; return render(); }
           S.remove(e, (good) => { if (good) { ui.editing = null; render(); } });
-        } }, ui.confirmDelete ? "Really delete?" : "Delete"),
+        } }),
         h("span", { class: "spacer" }),
         S.busyId !== "" && h("span", { class: "spinner" }),
         h("button", { onclick: () => { ui.editing = null; S.error = ""; render(); } }, "Cancel"),
-        h("button", { class: "primary", disabled: !canSave, onclick: () => {
+        btn("checkmark", "Save", { class: "primary", disabled: !canSave, onclick: () => {
           const s = Object.assign({}, e, { name: e.name.trim() });
           S.save(s, (good) => { if (good) { ui.editing = null; render(); } });
-        } }, "Save")));
+        } })));
   }
 
   // ---- history ---------------------------------------------------------------------------------
@@ -413,7 +433,7 @@
     }
     const graph = h("canvas", { class: "graph", "aria-label": "Battery level over time" });
     requestAnimationFrame(() => Draw.historyGraph(graph, hist, T.historyHours, m.chargeLimit));
-    const range = (hours, label) => h("button", { class: "ghost", "aria-pressed": String(T.historyHours === hours), onclick: () => T.loadHistory(hours) }, label);
+    const range = (hours, label) => h("button", { "aria-pressed": String(T.historyHours === hours), onclick: () => T.loadHistory(hours) }, label);
     return [
       h("div", { class: "row" }, h("b", { class: "spacer" }, "Battery level"), T.historyLoading && h("span", { class: "spinner" }), range(24, "24 h"), range(168, "7 days")),
       graph,
@@ -459,7 +479,7 @@
     }
     return [box, h("div", { class: "row" },
       h("div", { class: "spacer" }, h("b", { class: "ellipsis" }, m.locationLabel || "Unknown location"), h("div", { class: "lbl ellipsis" }, where)),
-      h("button", { disabled: isNaN(m.lat), onclick: gmaps }, "Google Maps"))];
+      btn("globe", "Google Maps", { disabled: isNaN(m.lat), onclick: gmaps }))];
   }
 
   // ---- main view -------------------------------------------------------------------------------
@@ -542,16 +562,16 @@
       help(src[2]),
       isHA && text("haUrl", "Home Assistant URL", { placeholder: "http://homeassistant.local:8123" }),
       s.backend !== "demo" && h("label", null, "API token", h("div", { class: "row" }, tokenIn, h("button", { onclick: saveToken }, "Save token"),
-        h("button", { class: "ghost", title: "Remove the saved token", onclick: async () => { await invoke("clear_token", { backend: s.backend }).catch(() => {}); ui.tokenSaved = true; checkToken(); } }, "Remove"))),
+        h("button", { title: "Remove the saved token", onclick: async () => { await invoke("clear_token", { backend: s.backend }).catch(() => {}); ui.tokenSaved = true; checkToken(); } }, "Remove"))),
       ui.tokenStatus && help(ui.tokenStatus),
       isHA && text("vehiclePrefix", "Vehicle entity prefix", { placeholder: "Automatic" }),
       isHA && help('Leave empty to find the car automatically. With several cars, enter e.g. "my_car" for sensor.my_car_battery_level.'),
-      isHA && T.cfg.haUrl && h("div", null, h("button", { class: "ghost", onclick: () => openUrl(T.cfg.haUrl) }, "Open Home Assistant")),
+      isHA && T.cfg.haUrl && h("div", null, h("button", { onclick: () => openUrl(T.cfg.haUrl) }, "Open Home Assistant")),
       cloud && text("vehicleId", "Vehicle VIN", { placeholder: "First car on the account" }),
       cloud && h("label", null, "Home location", h("div", { class: "row" },
         h("span", { class: "spacer" }, s.homeLat ? `${Number(s.homeLat).toFixed(4)}, ${Number(s.homeLon).toFixed(4)}` : "Not set"),
         h("button", { disabled: isNaN(m.lat) || T.backend() !== s.backend, onclick: () => { s.homeLat = String(m.lat); s.homeLon = String(m.lon); render(); } }, "Use the car's location"),
-        s.homeLat && h("button", { class: "ghost", onclick: () => { s.homeLat = ""; s.homeLon = ""; render(); } }, "Clear"))),
+        s.homeLat && h("button", { onclick: () => { s.homeLat = ""; s.homeLon = ""; render(); } }, "Clear"))),
       cloud && help("Park at home and use the car's location. Used for the garage button and home charging cost."),
 
       h("hr"),
@@ -588,14 +608,14 @@
       check("autostart", "Start with Windows"),
       msg,
       h("div", { class: "row sticky" },
-        h("button", { class: "primary", onclick: async () => {
+        btn("checkmark", "Save", { class: "primary", onclick: async () => {
           try {
             await T.saveSettings(s, ui.tokenSaved);
             ui.view = "main";
             ui.editing = null;
             render();
           } catch (e) { msg.textContent = errMsg(e); }
-        } }, "Save"),
+        } }),
         h("button", { onclick: () => { ui.view = "main"; render(); } }, "Cancel")));
   }
 
