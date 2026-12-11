@@ -120,7 +120,7 @@ Needs macOS 14 (Sonoma) or later on an Apple silicon Mac (M1 or newer).
    - **macOS 15 or later:** open **System Settings → Privacy & Security**, scroll down and click **Open Anyway** next to "Tesla Status".
    - **macOS 14:** right-click the app, choose **Open**, then **Open** again.
    - **Or, in Terminal** (any version): `xattr -dr com.apple.quarantine "/Applications/Tesla Status.app"`, then open it as usual.
-3. Click the battery in the menu bar, then the gear → **Settings…**, and [set up your data source](#set-up). To look around first, pick **Demo car**.
+3. Click the battery in the menu bar, then the gear → **Settings…**, and [set up your data source](#set-up). To look around first, pick **Demo car**: a made-up car whose controls work.
 4. To start it automatically, turn on **Open at login** at the bottom of Settings.
 
 After an update, macOS may ask whether Tesla Status can use its keychain item: choose **Always Allow**.
@@ -130,7 +130,7 @@ After an update, macOS may ask whether Tesla Status can use its keychain item: c
 Needs Windows 10 or 11 (64-bit).
 
 1. Download `TeslaStatus-Windows-setup.exe` from the [latest release](https://github.com/c85/tesla-status/releases/latest) and run it. The installer isn't code-signed, so SmartScreen may warn about it: click **More info → Run anyway**.
-2. Left-click the battery in the system tray, then **Settings**, and [set up your data source](#set-up). To look around first, pick **Demo car**.
+2. Left-click the battery in the system tray, then **Settings**, and [set up your data source](#set-up). To look around first, pick **Demo car**: a made-up car whose controls work.
 
 Windows notifications can't carry buttons here, so the hot-cabin "cool it down" action is in the panel instead.
 
@@ -256,12 +256,12 @@ cd src-tauri; cargo test
 npm run icons        # the tray icons, and the app icons from src-tauri/icons/source.png (the Mac icon)
 ```
 
-- **Demo car:** choose **Demo car** in Settings to use a made-up car, "Starlight", with no account. Only the map tiles and the car picture are downloaded.
+- **Demo car:** choose **Demo car** in Settings to use a made-up car, "Starlight", with no account. Its controls work: lock, climate, heaters, charging, trunks, schedules and the rest change the demo car until the app restarts. Only the map tiles and the car picture are downloaded.
 - **Screenshots:** `node scripts/screenshots.mjs [outDir] [--dark]` saves a picture of each tab of the panel with the demo car (`--asleep`: the Overview with the car asleep and the Wake button), rendered in Edge (or Chrome) with a stand-in for the Rust side. Without `outDir` it writes to `docs/screenshots/`. CI makes the same pictures on every push.
 
 ### Linux
 
-- **Demo car:** set `backend=demo` in the widget's config to use a made-up car, "Starlight", with no account. It makes no network requests for vehicle data; the map tiles and the car picture still download. There's no option for it in the settings page; it's for development and screenshots.
+- **Demo car:** set `backend=demo` in the widget's config to use a made-up car, "Starlight", with no account. Its controls work, as on the Mac and Windows: they change the demo car until Plasma restarts. It makes no network requests for vehicle data; the map tiles and the car picture still download. There's no option for it in the settings page; it's for development and screenshots.
 - **Screenshots:** `tools/screenshots.sh` regenerates the widget's screenshots from the demo car. It needs `plasmoidviewer`, which is in the `plasma-sdk` package. Without Plasma (on a Mac, say), run it in Docker: `docker build -t tesla-plasma tools/plasma-docker`, then `docker run --rm -v "$PWD":/repo tesla-plasma /repo/tools/plasma-docker/run.sh` from the repo root.
 - **Testing changes:** run `plasmoidviewer -a package` to try the widget in its own window without touching your panel.
 - **Lint:** CI runs `qmllint` on the QML and fails on syntax errors, and `shellcheck` on the shell scripts. To run qmllint yourself without a Qt install, `pip install PySide6-Essentials` gives you `pyside6-qmllint`.

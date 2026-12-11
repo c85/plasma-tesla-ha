@@ -589,7 +589,8 @@
   function fleet(method, sub, body, cb) {
     if (!rest.activeVin) return cb(0, null);
     if (backend() === "demo") {
-      setTimeout(() => cb(200, { response: method === "GET" ? Demo.schedules() : { result: true, reason: "" } }), 0);
+      const r = method === "GET" ? Demo.schedules() : Demo.command(sub.replace(/^\/command\//, ""), body);
+      setTimeout(() => cb(200, { response: method === "GET" ? r : { result: r[0], reason: r[1] } }), 0);
       return;
     }
     request(method, "/api/1/vehicles/" + rest.activeVin + sub, body, cb);
@@ -652,7 +653,7 @@
     if (!rest.activeVin) return listVehicles();
     if (backend() === "demo") {
       rest.raw = Demo.vehicle(Date.now());
-      rest.online = !Demo.asleep;
+      rest.online = !Demo.isAsleep();
       rest.displayName = rest.raw.display_name;
       restConnected();
       applySnapshot(translate(rest.raw), dataTime(rest.raw));
@@ -866,7 +867,10 @@
   function restCommand(domain, svc, key, data, done) {
     const c = translateCommand(domain, svc, key, data || {});
     if (!c) return done(false, `Not supported by ${serviceName()}`);
-    if (backend() === "demo") return setTimeout(() => done(true, ""), 0);
+    if (backend() === "demo") {
+      const [good, reason] = Demo.command(c[1], c[2]);
+      return setTimeout(() => { if (good) restPoll(); done(good, reason); }, 0);
+    }
     const tessie = backend() === "tessie";
     const finish = (status, d) => {
       const okResult = tessie

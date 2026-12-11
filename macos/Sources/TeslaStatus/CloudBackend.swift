@@ -99,7 +99,11 @@ final class CloudBackend {
     func fleet(_ method: String, _ sub: String, _ body: JSONObject? = nil) async -> (Int, Any?) {
         if activeVin.isEmpty { return (0, nil) }
         if service == "demo" {
-            let r: Any = method == "GET" ? Demo.schedules() : ["result": true, "reason": ""] as JSONObject
+            let r: Any
+            if method == "GET" { r = Demo.schedules() } else {
+                let (ok, reason) = Demo.command(sub.hasPrefix("/command/") ? String(sub.dropFirst(9)) : sub, body ?? [:])
+                r = ["result": ok, "reason": reason] as JSONObject
+            }
             return (200, ["response": r] as JSONObject)
         }
         return await request(method, "/api/1/vehicles/\(activeVin)" + sub, body)
@@ -155,15 +159,19 @@ final class CloudBackend {
         return active ? 60 : (service == "tessie" ? 120 : 300)
     }
 
+    private func demoSnapshot() {
+        let d = Demo.vehicle(now: Date())
+        raw = d
+        online = !Demo.isAsleep
+        displayName = d.str("display_name") ?? "Demo"
+        onConnected()
+        onSnapshot(translate(d), dataTime(d))
+    }
+
     /// Returns seconds until the next poll, or nil to stop.
     private func poll() async -> Double? {
         if service == "demo" {
-            let d = Demo.vehicle(now: Date())
-            raw = d
-            online = !Demo.asleep
-            displayName = d.str("display_name") ?? "Demo"
-            onConnected()
-            onSnapshot(translate(d), dataTime(d))
+            demoSnapshot()
             return interval()
         }
         let endpoints = urlEncode("charge_state;climate_state;closures_state;drive_state;gui_settings;location_data;vehicle_config;vehicle_state")
@@ -405,7 +413,11 @@ final class CloudBackend {
     /// Runs a command. Returns (succeeded, error message).
     func command(_ domain: String, _ svc: String, _ key: String, _ data: JSONObject) async -> (Bool, String) {
         guard let c = translateCommand(domain, svc, key, data) else { return (false, "Not supported by \(serviceName)") }
-        if service == "demo" { return (true, "") }
+        if service == "demo" {
+            let r = Demo.command(c.1, c.2 ?? [:])
+            if r.0 { demoSnapshot() }
+            return r
+        }
         var result: (Int, Any?) = (0, nil)
         if service == "tessie" {
             // GET, as tessie_api (used by Home Assistant) does
