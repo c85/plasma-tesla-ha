@@ -89,6 +89,8 @@ private struct Header: View {
                 Text(s.statusLine).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer()
+            // The buttons are different heights: centre them on one line.
+            HStack(alignment: .center, spacing: 8) {
             if !s.awake && s.has("button", "wake") {
                 Button {
                     if s.confirm("wake") { s.wake() }
@@ -102,6 +104,7 @@ private struct Header: View {
             }
             ThemeButton()
             AppMenu()
+            }
         }
     }
 
@@ -185,6 +188,7 @@ struct AppMenu: View {
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .fixedSize()
+        .frame(height: 26)      // as tall as the sun/moon button beside it
     }
 }
 
