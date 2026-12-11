@@ -1,7 +1,8 @@
 #!/bin/sh
 # Build "Tesla Status.app" (Apple silicon) and zip it.
 # Needs Xcode or the Xcode command line tools on macOS 14+.
-#   VERSION=2.2.0 macos/build.sh   ->   macos/build/TeslaStatus-macOS.zip
+#   macos/build.sh                 ->   macos/build/TeslaStatus-macOS.zip (VERSION=2.2.0 to set it;
+#                                        the default is the version in package/metadata.json)
 #   macos/build.sh --install       ->   also copy it to /Applications and restart it
 #   macos/build.sh --make-cert     ->   first make a local signing certificate (once)
 #
@@ -56,6 +57,12 @@ EOF
     echo "made signing certificate \"$CERT_NAME\" (Keychain Access > login > My Certificates)"
 }
 [ "$MAKE_CERT" = 1 ] && make_cert
+# Without VERSION (a local build), use the repo's current version, as the
+# Windows app and the Plasma widget do, so About shows it. CI passes 0.0.0
+# for builds that aren't releases ("Development build").
+if [ -z "${VERSION:-}" ]; then
+    VERSION=$(sed -n 's/.*"Version": *"\([^"]*\)".*/\1/p' ../package/metadata.json)
+fi
 VERSION=${VERSION:-0.0.0}
 swift build -c release --arch arm64
 BIN="$(swift build -c release --arch arm64 --show-bin-path)/TeslaStatus"

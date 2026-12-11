@@ -151,6 +151,9 @@ footer { display: flex; align-items: center; gap: 6px; padding: 6px 12px; border
 .card { background: var(--panel); border-radius: 8px; padding: 10px 12px; display: grid; gap: 8px; }
 .card-title, .head { display: flex; align-items: center; gap: 6px; font-weight: 600; min-width: 0; }
 .grid4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+/* History: the last column ("9.4 kWh · $1.41") takes the width it needs, so the cost is never cut
+   off; it still ends at the right edge, above "Home rate". */
+.grid4.fit-last { grid-template-columns: repeat(3, minmax(0, 1fr)) max-content; }
 .stat { display: flex; flex-direction: column; min-width: 0; }
 .stat .lbl { font-size: 11px; }
 .stat .val { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }

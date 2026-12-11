@@ -465,7 +465,7 @@
     return [
       h("div", { class: "row" }, h("b", { class: "spacer" }, "Battery level"), T.historyLoading && h("span", { class: "spinner" }), range(24, "24 h"), range(168, "7 days")),
       graph,
-      h("div", { class: "grid4" },
+      h("div", { class: "grid4 fit-last" },
         stat("Used", Math.round(used) + "%"),
         stat("Charged", Math.round(gained) + "%"),
         stat("Sessions", String(hist.charging.length)),
