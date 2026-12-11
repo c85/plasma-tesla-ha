@@ -1,4 +1,6 @@
-# Tesla Status
+<p align="center"><img src="docs/icon.png" width="128" height="128" alt="Tesla Status app icon: a car inside a green charge ring"></p>
+
+<h1 align="center">Tesla Status</h1>
 
 Your Tesla's battery, charging, climate, location and doors at a glance, with controls for lock, climate, charging, trunks and more. It comes in three forms that work the same way:
 
@@ -251,7 +253,7 @@ npm install
 npm run dev          # run with the tray icon
 npm run build        # NSIS installer in src-tauri/target/release/bundle/nsis
 cd src-tauri; cargo test
-npm run icons        # regenerate icons from scripts/make-icons.mjs
+npm run icons        # the tray icons, and the app icons from src-tauri/icons/source.png (the Mac icon)
 ```
 
 - **Demo car:** choose **Demo car** in Settings to use a made-up car, "Starlight", with no account. Only the map tiles and the car picture are downloaded.

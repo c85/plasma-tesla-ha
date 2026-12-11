@@ -64,9 +64,7 @@ footer button.ghost { padding: 2px; margin: -2px 0 -2px -4px; }
 .about-head h2 { flex: 1; margin: 0 64px 0 0; text-align: center; font-size: 14px; }
 .about-head button { color: var(--accent); }
 .about { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 28px 24px; text-align: center; }
-.about .tile { width: 64px; height: 64px; border-radius: 15px; display: grid; place-items: center; margin-bottom: 6px;
-  background: color-mix(in srgb, var(--text) 9%, transparent); }
-.about .tile svg.icon { width: 34px; height: 34px; }
+.about .tile { width: 64px; height: 64px; margin-bottom: 6px; }
 .about .name { font-size: 20px; font-weight: 600; }
 .about hr { margin: 12px 0 8px; }
 .about .links { display: flex; gap: 8px; margin-top: 8px; }
@@ -195,7 +193,7 @@ header button { flex: none; }
 .map { position: relative; height: 230px; overflow: hidden; background: var(--panel); border-radius: 8px; cursor: pointer; flex: none; }
 .map.empty { display: grid; place-items: center; color: var(--muted); cursor: default; }
 .map .tile { position: absolute; width: 256px; height: 256px; max-width: none; }
-@media (prefers-color-scheme: dark) { .map .tile { filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9); } }
+:root[data-theme="dark"] .map .tile { filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9); }
 .map .attribution { position: absolute; right: 4px; bottom: 2px; font-size: 9px; color: #333; background: rgba(255,255,255,.7); padding: 0 4px; border-radius: 3px; }
 .marker { position: absolute; left: 50%; top: 50%; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 16px color-mix(in srgb, var(--accent) 18%, transparent), 0 1px 3px rgba(0,0,0,.5); pointer-events: none; }
 

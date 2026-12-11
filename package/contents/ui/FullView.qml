@@ -698,14 +698,14 @@ PlasmaExtras.Representation {
             }
         }
         Kirigami.Separator { Layout.fillWidth: true }
-        Rectangle {
+        Image {         // the app icon (as the Mac app's)
             Layout.alignment: Qt.AlignHCenter
             Layout.topMargin: Kirigami.Units.gridUnit
             Layout.preferredWidth: Kirigami.Units.gridUnit * 3.5
             Layout.preferredHeight: Layout.preferredWidth
-            radius: 15
-            color: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, 0.09)
-            Kirigami.Icon { anchors.centerIn: parent; source: "car"; width: Kirigami.Units.iconSizes.medium; height: width }
+            source: Qt.resolvedUrl("../images/app-icon.png")
+            sourceSize: Qt.size(192, 192)
+            smooth: true; mipmap: true
         }
         Kirigami.Heading { level: 2; text: i18n("Tesla Status"); Layout.alignment: Qt.AlignHCenter }
         PlasmaComponents3.Label { text: i18n("Version %1", Plasmoid.metaData.version); color: full.dimText; Layout.alignment: Qt.AlignHCenter }

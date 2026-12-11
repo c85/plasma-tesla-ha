@@ -1,7 +1,8 @@
-// Generates the placeholder app icon source and the three tray-state icons (no dependencies).
-// The mark is a generic stylised "T", NOT Tesla's trademarked logo. Replace the PNGs to rebrand.
+// Generates the three tray-state icons (no dependencies): a generic "T", NOT Tesla's logo.
+// The app icon, src-tauri/icons/source.png, is the Mac app's (macos: TeslaStatus --render-icon,
+// cropped to its rounded square). After changing it:
 //
-//   node scripts/make-icons.mjs && npx tauri icon src-tauri/icons/source.png
+//   npx tauri icon src-tauri/icons/source.png
 import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
@@ -98,7 +99,6 @@ const RED = [227, 25, 55];
 const GREEN = [46, 204, 113];
 const GREY = [140, 140, 140];
 
-fs.writeFileSync(path.join(outDir, "source.png"), render(1024, { fg: RED, bg: [18, 18, 20] }));
 fs.writeFileSync(path.join(outDir, "tray-awake.png"), render(64, { fg: RED }));
 fs.writeFileSync(path.join(outDir, "tray-driving.png"), render(64, { fg: GREEN }));
 fs.writeFileSync(path.join(outDir, "tray-asleep.png"), render(64, { fg: GREY }));

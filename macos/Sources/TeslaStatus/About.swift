@@ -34,10 +34,10 @@ struct AboutView: View {
             Divider().padding(.top, 10)
 
             VStack(spacing: 6) {
-                Image(systemName: "car.side")
-                    .font(.system(size: 30))
+                // The app icon (its rounded square is 824 of its 1024 points).
+                AppIcon.Art()
+                    .scaleEffect(64.0 / 824)
                     .frame(width: 64, height: 64)
-                    .background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(Color.primary.opacity(0.09)))
                     .padding(.bottom, 6)
                     .accessibilityHidden(true)
                 Text("Tesla Status").font(.title2.weight(.semibold))
