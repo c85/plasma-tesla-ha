@@ -1,7 +1,7 @@
 {
   "name": "tesla-status",
   "private": true,
-  "version": "2.3.1",
+  "version": "2.4.0",
   "type": "module",
   "description": "Tesla status and controls in the Windows system tray, via Home Assistant, Tessie or Teslemetry",
   "scripts": {
