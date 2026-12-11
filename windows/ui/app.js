@@ -534,7 +534,7 @@
         btn("back", "Back", { class: "ghost", onclick: () => { ui.view = "main"; render(); } }),
         h("h2", null, "About")),
       h("div", { class: "about" },
-        h("div", { class: "tile" }, icon("car")),
+        h("img", { class: "tile", src: "app-icon.png", alt: "" }),   // the Mac app's icon, cropped to its square
         h("div", { class: "name" }, "Tesla Status"),
         h("div", { class: "lbl" }, ui.version ? `Version ${ui.version}` : ""),
         h("hr"),
