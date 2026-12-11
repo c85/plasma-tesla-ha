@@ -286,6 +286,7 @@ PlasmaExtras.Representation {
                 GridLayout {
                     Layout.fillWidth: true
                     columns: 4
+                    uniformCellWidths: true          // equal columns, as on the Mac and Windows
                     columnSpacing: Kirigami.Units.largeSpacing
                     opacity: root.stale ? 0.7 : 1
                     StatLabel { label: i18n("Inside"); value: full.fmt(root.insideTemp, 0, root.tempUnit) }
@@ -547,9 +548,11 @@ PlasmaExtras.Representation {
                     hours: root.historyHours
                     limit: root.chargeLimit
                 }
-                RowLayout {
+                GridLayout {
                     Layout.fillWidth: true
-                    spacing: Kirigami.Units.largeSpacing
+                    columns: 4
+                    uniformCellWidths: true          // equal columns, as on the Mac and Windows
+                    columnSpacing: Kirigami.Units.largeSpacing
                     readonly property var pts: root.history.battery
                     readonly property real used: {
                         let u = 0
