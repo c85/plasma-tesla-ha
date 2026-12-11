@@ -27,6 +27,13 @@ PlasmaExtras.Representation {
     function cap(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : "" }
     readonly property color dimText: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, 0.65)
 
+    // About, from the info button in the footer: shown over the panel, which keeps its size.
+    property bool showAbout: false
+    Connections {
+        target: root
+        function onExpandedChanged() { if (!root.expanded) full.showAbout = false }
+    }
+
 
     // ---------- not connected states ----------
     PlasmaExtras.PlaceholderMessage {
@@ -54,6 +61,8 @@ PlasmaExtras.Representation {
     ColumnLayout {
         id: content
         visible: root.hasData
+        opacity: full.showAbout ? 0 : 1
+        enabled: !full.showAbout
         anchors { left: parent.left; right: parent.right; top: parent.top; margins: Kirigami.Units.largeSpacing }
         spacing: Kirigami.Units.smallSpacing * 2
 
@@ -627,6 +636,16 @@ PlasmaExtras.Representation {
         RowLayout {
             Layout.fillWidth: true
             opacity: 0.6
+            PlasmaComponents3.ToolButton {
+                icon.name: "help-about"
+                icon.width: Kirigami.Units.iconSizes.small
+                icon.height: Kirigami.Units.iconSizes.small
+                display: QQC2.AbstractButton.IconOnly
+                text: i18n("About Tesla Status")
+                padding: 2
+                onClicked: full.showAbout = true
+                PlasmaComponents3.ToolTip { text: parent.text }
+            }
             PlasmaComponents3.Label {
                 Layout.fillWidth: true
                 font: Kirigami.Theme.smallFont
@@ -652,6 +671,63 @@ PlasmaExtras.Representation {
             Rectangle {
                 width: Kirigami.Units.smallSpacing * 1.5; height: width; radius: width / 2
                 color: root.connState === "live" ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.negativeTextColor
+            }
+        }
+    }
+
+    // ---------- about ----------
+    ColumnLayout {
+        id: aboutView
+        visible: full.showAbout
+        anchors { left: parent.left; right: parent.right; top: parent.top; margins: Kirigami.Units.largeSpacing }
+        spacing: Kirigami.Units.smallSpacing
+        RowLayout {
+            Layout.fillWidth: true
+            PlasmaComponents3.ToolButton {
+                id: back
+                icon.name: "go-previous"
+                text: i18n("Back")
+                onClicked: full.showAbout = false
+            }
+            Kirigami.Heading {
+                level: 4
+                text: i18n("About")
+                Layout.fillWidth: true
+                Layout.rightMargin: back.width
+                horizontalAlignment: Text.AlignHCenter
+            }
+        }
+        Kirigami.Separator { Layout.fillWidth: true }
+        Rectangle {
+            Layout.alignment: Qt.AlignHCenter
+            Layout.topMargin: Kirigami.Units.gridUnit
+            Layout.preferredWidth: Kirigami.Units.gridUnit * 3.5
+            Layout.preferredHeight: Layout.preferredWidth
+            radius: 15
+            color: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, 0.09)
+            Kirigami.Icon { anchors.centerIn: parent; source: "car"; width: Kirigami.Units.iconSizes.medium; height: width }
+        }
+        Kirigami.Heading { level: 2; text: i18n("Tesla Status"); Layout.alignment: Qt.AlignHCenter }
+        PlasmaComponents3.Label { text: i18n("Version %1", Plasmoid.metaData.version); color: full.dimText; Layout.alignment: Qt.AlignHCenter }
+        Kirigami.Separator { Layout.fillWidth: true; Layout.topMargin: Kirigami.Units.largeSpacing; Layout.bottomMargin: Kirigami.Units.smallSpacing }
+        PlasmaComponents3.Label { text: i18n("DEVELOPER"); font: Kirigami.Theme.smallFont; color: full.dimText; Layout.alignment: Qt.AlignHCenter }
+        PlasmaComponents3.Label { text: "Christopher Martin"; font.bold: true; Layout.alignment: Qt.AlignHCenter }
+        RowLayout {
+            Layout.alignment: Qt.AlignHCenter
+            Layout.topMargin: Kirigami.Units.smallSpacing
+            Repeater {
+                model: [["github", "GitHub", "https://github.com/c85"], ["linkedin", "LinkedIn", "https://www.linkedin.com/in/chrismartin30/"]]
+                SoftButton {
+                    required property var modelData
+                    text: modelData[1]
+                    onClicked: Qt.openUrlExternally(modelData[2])
+                    contentItem: RowLayout {
+                        spacing: Kirigami.Units.smallSpacing
+                        BrandLogo { name: modelData[0]; color: Kirigami.Theme.textColor; size: 15; Layout.preferredWidth: 15; Layout.preferredHeight: 15 }
+                        PlasmaComponents3.Label { text: modelData[1] }
+                    }
+                    PlasmaComponents3.ToolTip { text: modelData[2] }
+                }
             }
         }
     }

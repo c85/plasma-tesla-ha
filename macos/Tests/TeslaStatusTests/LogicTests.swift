@@ -162,4 +162,25 @@ final class LogicTests: XCTestCase {
         XCTAssertEqual(e["sensor.car_battery_level"]?.s, "unknown")
         XCTAssertEqual(e["lock.car_lock"]?.s, "unknown")
     }
+
+    // The About view's logos: the path reader must land them inside their 24-unit square.
+    func testSVGPathsFitTheirSquare() {
+        for d in [BrandLogo.github, BrandLogo.linkedin] {
+            let b = SVGShape.parse(d).boundingRect
+            XCTAssertEqual(b.minX, 0, accuracy: 0.05)
+            XCTAssertEqual(b.maxX, 24, accuracy: 0.05)
+            XCTAssertGreaterThan(b.minY, -0.05)
+            XCTAssertLessThan(b.maxY, 24.05)
+            XCTAssertGreaterThan(b.height, 23)
+        }
+    }
+
+    func testSVGRelativeAndSmoothCommands() {
+        // A 10x10 square drawn with relative lines, then an S curve that mirrors the C's control.
+        let sq = SVGShape.parse("M1 1h10v10h-10z").boundingRect
+        XCTAssertEqual(sq, CGRect(x: 1, y: 1, width: 10, height: 10))
+        let curve = SVGShape.parse("M0 0C0 10 10 10 10 0S20-10 20 0").boundingRect
+        XCTAssertEqual(curve.maxX, 20, accuracy: 0.01)
+        XCTAssertLessThan(curve.minY, -5)       // the mirrored control pulls the second half up
+    }
 }

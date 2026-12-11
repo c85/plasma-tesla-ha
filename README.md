@@ -63,6 +63,8 @@ It can get its data from any of these sources:
   - car left unlocked or open while away
   - hot cabin, with a "cool it down" button
 - **When the car is asleep:** the last known values are shown and marked as stale instead of going blank.
+- **Light and dark (Mac and Windows):** the sun/moon button next to Settings switches between them. Until you click it, the panel follows your system's setting; Settings can put it back. The Linux widget follows the Plasma theme.
+- **About:** the info button in the footer shows the version and who made it, with links to GitHub and LinkedIn.
 
 ### Mac
 
@@ -258,7 +260,7 @@ npm run icons        # regenerate icons from scripts/make-icons.mjs
 ### Linux
 
 - **Demo car:** set `backend=demo` in the widget's config to use a made-up car, "Starlight", with no account. It makes no network requests for vehicle data; the map tiles and the car picture still download. There's no option for it in the settings page; it's for development and screenshots.
-- **Screenshots:** `tools/screenshots.sh` regenerates the widget's screenshots from the demo car. It needs `plasmoidviewer`, which is in the `plasma-sdk` package.
+- **Screenshots:** `tools/screenshots.sh` regenerates the widget's screenshots from the demo car. It needs `plasmoidviewer`, which is in the `plasma-sdk` package. Without Plasma (on a Mac, say), run it in Docker: `docker build -t tesla-plasma tools/plasma-docker`, then `docker run --rm -v "$PWD":/repo tesla-plasma /repo/tools/plasma-docker/run.sh` from the repo root.
 - **Testing changes:** run `plasmoidviewer -a package` to try the widget in its own window without touching your panel.
 - **Lint:** CI runs `qmllint` on the QML and fails on syntax errors, and `shellcheck` on the shell scripts. To run qmllint yourself without a Qt install, `pip install PySide6-Essentials` gives you `pyside6-qmllint`.
 

@@ -16,6 +16,13 @@
     tokenStatus: "",
     tokenSaved: false,
     imgFailed: {},
+    version: "",           // the app's, for About
+  };
+  // Who made the app, for About (the same on the Mac and Linux).
+  const ABOUT = {
+    developer: "Christopher Martin",
+    github: "https://github.com/c85",
+    linkedin: "https://www.linkedin.com/in/chrismartin30/",
   };
   let disarmTimer = null;
   function confirmed(key, needed) {
@@ -47,14 +54,16 @@
   const stat = (label, value) => h("div", { class: "stat" }, h("span", { class: "lbl" }, label), h("span", { class: "val" }, value));
   const live = () => T.connState === "live";
   const errMsg = (e) => (e && e.message) || String(e);
-  // A Fluent icon (icons.js), drawn in the text colour.
+  // A Fluent icon (icons.js), or a GitHub/LinkedIn mark, drawn in the text colour.
   function icon(name) {
+    const brand = !Icons[name];
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.setAttribute("viewBox", "0 0 20 20");
+    svg.setAttribute("viewBox", brand ? "0 0 24 24" : "0 0 20 20");
     svg.setAttribute("class", "icon");
     svg.setAttribute("aria-hidden", "true");
     const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-    path.setAttribute("d", Icons[name]);
+    path.setAttribute("d", brand ? BrandIcons[name] : Icons[name]);
+    if (brand) path.setAttribute("fill-rule", "evenodd");
     svg.append(path);
     return svg;
   }
@@ -71,6 +80,21 @@
       "aria-pressed": armedKey ? String(ui.armed === armedKey) : null, ...extra });
   }
   const openUrl = (url) => invoke("open_url", { url }).catch(() => {});
+
+  // ---- light and dark --------------------------------------------------------------------------
+  // "system" follows Windows; the sun/moon button and Settings pick light or dark.
+  const systemDark = window.matchMedia("(prefers-color-scheme: dark)");
+  const isDark = () => document.documentElement.dataset.theme === "dark";
+  function applyTheme() {
+    const mode = (T.cfg && T.cfg.appearance) || "system";
+    const dark = mode === "dark" || (mode === "system" && systemDark.matches);
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+  }
+  systemDark.addEventListener("change", () => { applyTheme(); if (ui.view !== "settings") render(); });
+  async function setAppearance(mode) {
+    try { await T.saveSettings({ ...T.cfg, appearance: mode }, false); } catch (e) { /* keeps the old one */ }
+    render();
+  }
 
   // ---- locale helpers --------------------------------------------------------------------------
   const fmtClock = (min) => {
@@ -120,7 +144,9 @@
         title: "Wake the car to refresh its data (click twice)",
         onclick: () => { if (confirmed("wake", true)) T.wake(); },
       }),
-      btn("settings", "", { class: "ghost", title: "Settings", onclick: openSettings }));
+      btn(isDark() ? "moon" : "sun", "", { class: "theme sq", title: isDark() ? "Switch to light mode" : "Switch to dark mode",
+        onclick: () => setAppearance(isDark() ? "light" : "dark") }),
+      btn("settings", "", { class: "ghost sq", title: "Settings", onclick: openSettings }));   // sq: as tall as the sun/moon, so they line up
   }
   function footer(m) {
     const v = T.attr("update", "update", "installed_version");
@@ -134,7 +160,9 @@
       for (const id in T.st) if (id.indexOf(".") > 0 && id !== "zone.home" && T.st[id].lu > t) t = T.st[id].lu;
       upd = t ? (T.ago(t) === "now" ? "updated just now" : `updated ${T.ago(t)} ago`) : "";
     }
-    return h("footer", null, h("span", { class: "ellipsis" }, sw), h("span", { class: "spacer" }), h("span", null, upd),
+    return h("footer", null,
+      btn("info", "", { class: "ghost", title: "About Tesla Status", onclick: () => { ui.view = "about"; render(); } }),
+      h("span", { class: "ellipsis" }, sw), h("span", { class: "spacer" }), h("span", null, upd),
       h("span", { class: "dot" + (live() ? " on" : ""), title: live() ? "Connected" : "Not connected" }));
   }
 
@@ -498,6 +526,23 @@
       footer(m));
   }
 
+  // ---- about ---------------------------------------------------------------------------------------
+  function aboutView() {
+    const link = (name, label, url) => btn(name, label, { title: url, onclick: () => openUrl(url) });
+    return h("div", { class: "shell" },
+      h("div", { class: "about-head" },
+        btn("back", "Back", { class: "ghost", onclick: () => { ui.view = "main"; render(); } }),
+        h("h2", null, "About")),
+      h("div", { class: "about" },
+        h("div", { class: "tile" }, icon("car")),
+        h("div", { class: "name" }, "Tesla Status"),
+        h("div", { class: "lbl" }, ui.version ? `Version ${ui.version}` : ""),
+        h("hr"),
+        h("div", { class: "lbl" }, "DEVELOPER"),
+        h("b", null, ABOUT.developer),
+        h("div", { class: "links" }, link("github", "GitHub", ABOUT.github), link("linkedin", "LinkedIn", ABOUT.linkedin))));
+  }
+
   // ---- settings --------------------------------------------------------------------------------
   const SOURCES = [
     ["ha", "Home Assistant", "In Home Assistant: your profile → Security → Long-lived access tokens → Create token. Works with the Tesla Fleet, Teslemetry and Tessie integrations."],
@@ -593,6 +638,8 @@
       h("hr"),
       check("panelShowRange", "Tray icon shows range instead of percentage"),
       check("showMap", "Show the Map tab (OpenStreetMap tiles)"),
+      h("label", null, "Appearance", select(s.appearance || "system",
+        [["system", "Same as Windows"], ["light", "Light"], ["dark", "Dark"]], (v) => (s.appearance = v), "Appearance")),
       h("div", { class: "row" },
         number("electricityRate", "Home electricity rate per kWh", { min: "0", max: "2", step: "0.005" }),
         text("currency", "Currency symbol", { maxlength: "4", class: "short" })),
@@ -629,7 +676,8 @@
   function render() {
     const scroller = root.querySelector(".body, .settings");
     const scroll = scroller ? scroller.scrollTop : 0;
-    root.replaceChildren(ui.view === "settings" ? settingsView() : mainView());
+    applyTheme();
+    root.replaceChildren(ui.view === "settings" ? settingsView() : ui.view === "about" ? aboutView() : mainView());
     const next = root.querySelector(".body, .settings");
     if (next) next.scrollTop = scroll;
   }
@@ -648,11 +696,13 @@
   document.addEventListener("focusout", () => setTimeout(flush, 0));
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
-      if (ui.view === "settings" || ui.editing) { ui.view = "main"; ui.editing = null; render(); }
+      if (ui.view !== "main" || ui.editing) { ui.view = "main"; ui.editing = null; render(); }
     }
   });
 
   // core.js re-renders when the panel opens (T.expanded), so a hidden panel costs no DOM work.
+  const app = window.__TAURI__.app;
+  if (app && app.getVersion) app.getVersion().then((v) => { ui.version = v; }).catch(() => {});
   T.start()
     .then(render)
     .catch((e) => root.replaceChildren(h("div", { class: "placeholder" }, h("p", { class: "err" }, errMsg(e)))));

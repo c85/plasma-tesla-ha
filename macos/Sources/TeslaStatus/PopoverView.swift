@@ -12,8 +12,12 @@ struct PopoverView: View {
     /// The tallest the tab content has been. Shorter tabs keep this height, so
     /// switching tabs doesn't resize the panel (the menu bar window fits its content).
     @State private var tabHeight: CGFloat = 0
+    @State private var showAbout = false
 
-    init(tab: Tab = .overview) { _tab = State(initialValue: tab) }
+    init(tab: Tab = .overview, about: Bool = false) {
+        _tab = State(initialValue: tab)
+        _showAbout = State(initialValue: about)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -49,15 +53,22 @@ struct PopoverView: View {
                 })
                 .frame(minHeight: tabHeight, alignment: .top)
 
-                Footer()
+                Footer(showAbout: { showAbout = true })
             } else {
                 Placeholder()
             }
         }
+        // About covers the panel without changing its size.
+        .opacity(showAbout ? 0 : 1)
+        .allowsHitTesting(!showAbout)
+        .accessibilityHidden(showAbout)
+        .overlay(alignment: .top) {
+            if showAbout { AboutView(close: { showAbout = false }) }
+        }
         .padding(14)
         .frame(width: 440)
         .onAppear { s.popoverOpen = true }
-        .onDisappear { s.popoverOpen = false; s.armed = "" }
+        .onDisappear { s.popoverOpen = false; s.armed = ""; showAbout = false }
     }
 }
 
@@ -78,6 +89,8 @@ private struct Header: View {
                 Text(s.statusLine).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer()
+            // The buttons are different heights: centre them on one line.
+            HStack(alignment: .center, spacing: 8) {
             if !s.awake && s.has("button", "wake") {
                 Button {
                     if s.confirm("wake") { s.wake() }
@@ -89,7 +102,9 @@ private struct Header: View {
                 .disabled(s.connState != "live" || s.busy.contains("wake"))
                 .help("Wake the car to refresh its data (click twice)")
             }
+            ThemeButton()
             AppMenu()
+            }
         }
     }
 
@@ -126,6 +141,27 @@ struct SettingsButton<Label: View>: View {
     }
 }
 
+/// Sun in light mode, moon in dark: switches the panel (and Settings) to the other one.
+struct ThemeButton: View {
+    @Environment(Store.self) var s
+    @Environment(\.colorScheme) var scheme
+
+    var body: some View {
+        let dark = scheme == .dark
+        Button { s.toggleAppearance(showingDark: dark) } label: {
+            Image(systemName: dark ? "moon" : "sun.max")
+                .frame(width: 16, height: 16)
+                .padding(5)
+                .foregroundStyle(Color.accentColor)
+                .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.accentColor.opacity(0.15)))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(dark ? "Switch to light mode" : "Switch to dark mode")
+        .accessibilityLabel(dark ? "Switch to light mode" : "Switch to dark mode")
+    }
+}
+
 /// The gear menu: settings, reconnect, quit.
 struct AppMenu: View {
     @Environment(Store.self) var s
@@ -152,6 +188,7 @@ struct AppMenu: View {
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .fixedSize()
+        .frame(height: 26)      // as tall as the sun/moon button beside it
     }
 }
 
@@ -159,9 +196,14 @@ struct AppMenu: View {
 
 private struct Footer: View {
     @Environment(Store.self) var s
+    var showAbout: () -> Void
 
     var body: some View {
-        HStack {
+        HStack(spacing: 6) {
+            Button(action: showAbout) { Image(systemName: "info.circle") }
+                .buttonStyle(.plain)
+                .help("About Tesla Status")
+                .accessibilityLabel("About Tesla Status")
             Text(software).lineLimit(1)
             Spacer()
             Text(updated)

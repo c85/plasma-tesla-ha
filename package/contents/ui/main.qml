@@ -280,7 +280,7 @@ PlasmoidItem {
     compactRepresentation: CompactView {}
     fullRepresentation: FullView {}
 
-    onExpandedChanged: if (expanded) { loadHistory(); if (!isHA) rest.refreshSoon() }
+    onExpandedChanged: if (root.expanded) { loadHistory(); if (!isHA) rest.refreshSoon() }
 
     Plasmoid.contextualActions: [
         PlasmaCore.Action {

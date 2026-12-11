@@ -8,20 +8,20 @@
   --pos: #1f9d55;
   --neg: #d93025;
   --neutral: #c77700;
-  color-scheme: light dark;
+  color-scheme: light;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #17181b;
-    --panel: #212327;
-    --text: #eceef1;
-    --muted: #9aa1ab;
-    --line: #2c2f35;
-    --accent: #4cc2ff;
-    --pos: #2ecc71;
-    --neg: #ff6b5e;
-    --neutral: #ffb02e;
-  }
+/* Dark: set by app.js from the sun/moon button, Settings, or Windows' own setting. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #17181b;
+  --panel: #212327;
+  --text: #eceef1;
+  --muted: #9aa1ab;
+  --line: #2c2f35;
+  --accent: #4cc2ff;
+  --pos: #2ecc71;
+  --neg: #ff6b5e;
+  --neutral: #ffb02e;
 }
 
 * { box-sizing: border-box; }
@@ -55,6 +55,22 @@ button.ghost:hover:not(:disabled) { background: color-mix(in srgb, var(--text) 9
 button.ic { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; }
 button.ic .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 svg.icon { width: 16px; height: 16px; flex: none; fill: currentColor; }
+/* Sun/moon: tinted with the accent colour */
+button.theme { color: var(--accent); background: color-mix(in srgb, var(--accent) 15%, transparent); }
+button.theme:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 25%, transparent); }
+footer button.ghost { padding: 2px; margin: -2px 0 -2px -4px; }
+/* About */
+.about-head { display: flex; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.about-head h2 { flex: 1; margin: 0 64px 0 0; text-align: center; font-size: 14px; }
+.about-head button { color: var(--accent); }
+.about { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 28px 24px; text-align: center; }
+.about .tile { width: 64px; height: 64px; border-radius: 15px; display: grid; place-items: center; margin-bottom: 6px;
+  background: color-mix(in srgb, var(--text) 9%, transparent); }
+.about .tile svg.icon { width: 34px; height: 34px; }
+.about .name { font-size: 20px; font-weight: 600; }
+.about hr { margin: 12px 0 8px; }
+.about .links { display: flex; gap: 8px; margin-top: 8px; }
+.about .links svg.icon { width: 15px; height: 15px; }
 button.sq { width: 32px; height: 32px; padding: 0; flex: none; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 input, select, textarea {
