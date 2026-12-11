@@ -83,7 +83,8 @@ Item {
     function fleet(method, sub, body, cb) {
         if (!activeVin) { cb(0, null); return }
         if (service === "demo") {
-            Qt.callLater(() => cb(200, { response: method === "GET" ? Demo.schedules() : { result: true, reason: "" } }))
+            const r = method === "GET" ? Demo.schedules() : Demo.command(sub.replace(/^\/command\//, ""), body, demoAsleep)
+            Qt.callLater(() => cb(200, { response: method === "GET" ? r : { result: r[0], reason: r[1] } }))
             return
         }
         request(method, "/api/1/vehicles/" + activeVin + sub, body, cb)
@@ -135,7 +136,7 @@ Item {
         if (!activeVin) return
         if (service === "demo") {
             raw = Demo.vehicle(Date.now(), demoAsleep)
-            online = !demoAsleep
+            online = !Demo.isAsleep(demoAsleep)
             displayName = raw.display_name
             connected()
             snapshot(translate(raw), dataTime(raw))
@@ -364,7 +365,11 @@ Item {
     function command(domain, svc, key, data, done) {
         const c = translateCommand(domain, svc, key, data || {})
         if (!c) { done(false, i18n("Not supported by %1", serviceName)); return }
-        if (service === "demo") { Qt.callLater(() => done(true, "")); return }
+        if (service === "demo") {
+            const r = Demo.command(c[1], c[2], demoAsleep)
+            Qt.callLater(() => { if (r[0]) poll(); done(r[0], r[1]) })
+            return
+        }
         const finish = (status, d) => {
             const okResult = service === "tessie"
                 ? status === 200 && d && d.result !== false

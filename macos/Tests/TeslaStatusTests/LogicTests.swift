@@ -183,4 +183,54 @@ final class LogicTests: XCTestCase {
         XCTAssertEqual(curve.maxX, 20, accuracy: 0.01)
         XCTAssertLessThan(curve.minY, -5)       // the mirrored control pulls the second half up
     }
+
+    // MARK: the demo car answers its controls
+
+    func testDemoCarCommands() {
+        Demo.st = Demo.State(); Demo.asleep = false
+        defer { Demo.st = Demo.State() }
+        XCTAssertEqual(Demo.vehicle(now: Date()).obj("vehicle_state").bool("locked"), true)
+        XCTAssertTrue(Demo.command("door_unlock", [:]).0)
+        XCTAssertEqual(Demo.vehicle(now: Date()).obj("vehicle_state").bool("locked"), false)
+        _ = Demo.command("set_climate_keeper_mode", ["climate_keeper_mode": 2])
+        var cl = Demo.vehicle(now: Date()).obj("climate_state")
+        XCTAssertEqual(cl.str("climate_keeper_mode"), "dog")
+        XCTAssertEqual(cl.bool("is_climate_on"), true)
+        _ = Demo.command("auto_conditioning_stop", [:])
+        cl = Demo.vehicle(now: Date()).obj("climate_state")
+        XCTAssertEqual(cl.str("climate_keeper_mode"), "off")
+        _ = Demo.command("remote_seat_heater_request", ["heater": 1, "level": 3])
+        XCTAssertEqual(Demo.vehicle(now: Date()).obj("climate_state").num("seat_heater_right"), 3)
+        _ = Demo.command("charge_stop", [:])
+        XCTAssertEqual(Demo.vehicle(now: Date()).obj("charge_state").str("charging_state"), "Stopped")
+        _ = Demo.command("charge_start", [:])
+        _ = Demo.command("set_charge_limit", ["percent": 60])
+        XCTAssertEqual(Demo.vehicle(now: Date()).obj("charge_state").str("charging_state"), "Complete")
+        XCTAssertFalse(Demo.command("charge_port_door_close", [:]).0)   // the cable is in
+    }
+
+    func testDemoCarWakesUp() {
+        Demo.st = Demo.State(); Demo.asleep = true
+        defer { Demo.st = Demo.State(); Demo.asleep = false }
+        XCTAssertFalse(Demo.command("door_unlock", [:]).0)
+        XCTAssertTrue(Demo.command("@wake", [:]).0)
+        XCTAssertEqual(Demo.vehicle(now: Date()).str("state"), "online")
+        XCTAssertEqual(Demo.vehicle(now: Date()).obj("charge_state").str("charging_state"), "Disconnected")
+    }
+
+    func testDemoCarSchedules() {
+        let saved = (Demo.chargeSchedules, Demo.preconditionSchedules)
+        defer { (Demo.chargeSchedules, Demo.preconditionSchedules) = saved }
+        XCTAssertEqual(Demo.dayBits("Monday,Friday"), 34)
+        XCTAssertEqual(Demo.dayBits("All"), 127)
+        _ = Demo.command("add_charge_schedule", ["name": "New", "days_of_week": "Monday,Friday", "enabled": true,
+                                                 "start_enabled": true, "start_time": 60, "end_enabled": false, "lat": 1.0, "lon": 2.0])
+        XCTAssertEqual(Demo.chargeSchedules.count, 3)
+        XCTAssertEqual(Demo.chargeSchedules.last?.num("id"), 3)
+        _ = Demo.command("add_charge_schedule", ["id": 1, "name": "Off-peak", "days_of_week": "All", "enabled": false,
+                                                 "start_enabled": true, "start_time": 0, "end_enabled": false, "lat": 1.0, "lon": 2.0])
+        XCTAssertEqual(Demo.chargeSchedules.first?.bool("enabled"), false)
+        _ = Demo.command("remove_charge_schedule", ["id": 2])
+        XCTAssertEqual(Demo.chargeSchedules.count, 2)
+    }
 }
