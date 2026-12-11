@@ -60,9 +60,14 @@ VERSION=${VERSION:-0.0.0}
 swift build -c release --arch arm64
 BIN="$(swift build -c release --arch arm64 --show-bin-path)/TeslaStatus"
 
-APP="build/Tesla Status.app"
+# The bundle is put together and signed outside the repo: in ~/Documents, iCloud Drive tags
+# new files with extended attributes faster than xattr -cr can clear them, and codesign
+# refuses those ("resource fork, Finder information... not allowed"). It's copied to build/ after.
+STAGE=$(mktemp -d)
+trap 'rm -rf "$STAGE"' EXIT
+APP="$STAGE/Tesla Status.app"
 rm -rf build
-mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+mkdir -p build "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/TeslaStatus"
 sed "s/__VERSION__/$VERSION/g" Info.plist > "$APP/Contents/Info.plist"
 
@@ -80,15 +85,14 @@ else
 fi
 
 # Not notarized either way, so the first launch needs Open Anyway (see README).
-# Finder or iCloud Drive can tag the bundle with extended attributes, which
-# codesign refuses ("resource fork, Finder information... not allowed").
 xattr -cr "$APP"
 if [ -n "${SIGN_IDENTITY:-}" ]; then ID=$SIGN_IDENTITY
 elif have_cert; then ID=$CERT_NAME
 else ID=-; fi
 codesign --force --sign "$ID" "$APP"
 [ "$ID" = - ] && echo "signed ad-hoc" || echo "signed with \"$ID\""
-(cd build && ditto -c -k --keepParent "Tesla Status.app" TeslaStatus-macOS.zip)
+ditto -c -k --keepParent "$APP" build/TeslaStatus-macOS.zip
+ditto --noextattr --noqtn "$APP" "build/Tesla Status.app"
 echo "built macos/build/TeslaStatus-macOS.zip"
 
 if [ "$INSTALL" = 1 ]; then
