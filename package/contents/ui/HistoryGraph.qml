@@ -21,16 +21,25 @@ Canvas {
         for (const p of series.battery) { if (p.t <= t) best = p; else break }
         return best ? { t: t, v: best.v } : null
     }
-    readonly property real padL: Kirigami.Units.gridUnit * 1.6
+    // Axis labels: the small font, but never bigger than the body text (some setups report a
+    // small font larger than the normal one). The margins are measured from the labels, so
+    // "100%" and "0%" fit whatever the font.
+    function fontPixels(f) { return f.pixelSize > 0 ? f.pixelSize : f.pointSize * 4 / 3 }
+    readonly property int fontPx: Math.max(9, Math.round(Math.min(fontPixels(Kirigami.Theme.smallFont), fontPixels(Kirigami.Theme.defaultFont))))
+    readonly property string fontFamily: Kirigami.Theme.smallFont.family
+    TextMetrics { id: yLabel; font.family: g.fontFamily; font.pixelSize: g.fontPx; text: "100%" }
+    readonly property real padL: Math.ceil(yLabel.advanceWidth) + 6
     readonly property real padR: Kirigami.Units.smallSpacing
-    readonly property real padT: Kirigami.Units.smallSpacing
-    readonly property real padB: Kirigami.Units.gridUnit * 1.1
+    readonly property real padT: Math.ceil(fontPx / 2) + 2
+    readonly property real padB: Math.max(Kirigami.Units.gridUnit * 1.1, fontPx + 6)
 
     onSeriesChanged: requestPaint()
     onLimitChanged: requestPaint()
     onWidthChanged: requestPaint()
     onHeightChanged: requestPaint()
     onHoverXChanged: requestPaint()
+    onPadLChanged: requestPaint()
+    onFontPxChanged: requestPaint()
 
     function px(t) { return padL + (t - series.from) / (series.to - series.from) * (width - padL - padR) }
     function py(v) { return padT + (1 - v / 100) * (height - padT - padB) }
@@ -39,8 +48,7 @@ Canvas {
         const ctx = getContext("2d")
         ctx.reset()
         if (!series.to) return
-        const fontPx = Math.max(9, Kirigami.Theme.smallFont.pixelSize)
-        ctx.font = fontPx + "px sans-serif"
+        ctx.font = fontPx + 'px "' + fontFamily + '"'
         ctx.textBaseline = "middle"
 
         // charging spans
