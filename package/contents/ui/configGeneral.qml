@@ -25,7 +25,6 @@ KCM.SimpleKCM {
     property string cfg_interiorCode
     property alias cfg_panelShowRange: showRange.checked
     property alias cfg_showMap: showMap.checked
-    property string cfg_appearance
     property alias cfg_electricityRate: rateSpin.realValue
     property alias cfg_homelinkRadius: homelinkRadius.value
     property alias cfg_confirmUnlock: confirmUnlock.checked
@@ -238,13 +237,6 @@ KCM.SimpleKCM {
 
         QQC2.CheckBox { id: showRange; Kirigami.FormData.label: i18n("Panel:"); text: i18n("Show range instead of percentage") }
         QQC2.CheckBox { id: showMap; Kirigami.FormData.label: i18n("Map:"); text: i18n("Show map tab (OpenStreetMap tiles)") }
-        QQC2.ComboBox {
-            readonly property var modes: [["system", i18n("Same as the Plasma theme")], ["light", i18n("Light")], ["dark", i18n("Dark")]]
-            Kirigami.FormData.label: i18n("Appearance:")
-            model: modes.map(m => m[1])
-            currentIndex: Math.max(0, modes.findIndex(m => m[0] === (cfg_appearance || "system")))
-            onActivated: idx => cfg_appearance = modes[idx][0]
-        }
 
         QQC2.SpinBox {
             id: rateSpin

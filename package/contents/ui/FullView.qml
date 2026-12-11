@@ -27,37 +27,6 @@ PlasmaExtras.Representation {
     function cap(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : "" }
     readonly property color dimText: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, 0.65)
 
-    // ---------- light and dark ----------
-    // "system" follows the Plasma theme. The sun/moon button (or Settings) picks Breeze light or
-    // dark for this widget alone: its own colours over the theme's, and its own background.
-    readonly property string appearance: Plasmoid.configuration.appearance || "system"
-    readonly property bool override: appearance === "light" || appearance === "dark"
-    readonly property bool systemDark: Kirigami.ColorUtils.brightnessForColor(root.Kirigami.Theme.backgroundColor) === Kirigami.ColorUtils.Dark
-    readonly property bool dark: appearance === "dark" || (appearance === "system" && systemDark)
-    readonly property var pal: dark
-        ? { bg: "#202326", alt: "#292c30", text: "#fcfcfc", disabled: "#6e7175", link: "#1d99f3", highlightedText: "#fcfcfc" }
-        : { bg: "#eff0f1", alt: "#e3e5e7", text: "#232629", disabled: "#a0a1a3", link: "#2980b9", highlightedText: "#ffffff" }
-    // undefined resets a colour to the theme's when following the system.
-    Kirigami.Theme.inherit: !override
-    Kirigami.Theme.backgroundColor: override ? pal.bg : undefined
-    Kirigami.Theme.alternateBackgroundColor: override ? pal.alt : undefined
-    Kirigami.Theme.textColor: override ? pal.text : undefined
-    Kirigami.Theme.disabledTextColor: override ? pal.disabled : undefined
-    Kirigami.Theme.linkColor: override ? pal.link : undefined
-    Kirigami.Theme.highlightColor: override ? "#3daee9" : undefined
-    Kirigami.Theme.highlightedTextColor: override ? pal.highlightedText : undefined
-    Kirigami.Theme.positiveTextColor: override ? "#27ae60" : undefined
-    Kirigami.Theme.neutralTextColor: override ? "#f67400" : undefined
-    Kirigami.Theme.negativeTextColor: override ? "#da4453" : undefined
-    Kirigami.Theme.focusColor: override ? "#3daee9" : undefined
-    Kirigami.Theme.hoverColor: override ? "#3daee9" : undefined
-    Rectangle {
-        visible: full.override
-        anchors.fill: parent
-        radius: Kirigami.Units.cornerRadius
-        color: Kirigami.Theme.backgroundColor
-    }
-
     // About, from the info button in the footer: shown over the panel, which keeps its size.
     property bool showAbout: false
     Connections {
@@ -140,18 +109,6 @@ PlasmaExtras.Representation {
                 enabled: root.connState === "live" && !root.isBusy("wake")
                 onClicked: if (full.confirm("wake", true)) root.wake()
                 PlasmaComponents3.ToolTip { text: i18n("Wake the car to refresh its data (click twice)") }
-            }
-            // Sun in light, moon in dark: switches to the other one.
-            SoftButton {
-                accent: true
-                icon.name: full.dark ? "weather-clear-night-symbolic" : "weather-clear-symbolic"
-                icon.color: Kirigami.Theme.highlightColor
-                display: QQC2.AbstractButton.IconOnly
-                text: full.dark ? i18n("Switch to light mode") : i18n("Switch to dark mode")
-                leftPadding: Kirigami.Units.smallSpacing * 1.5
-                rightPadding: Kirigami.Units.smallSpacing * 1.5
-                onClicked: Plasmoid.configuration.appearance = full.dark ? "light" : "dark"
-                PlasmaComponents3.ToolTip { text: parent.text }
             }
             PlasmaComponents3.ToolButton {
                 icon.name: "configure"
@@ -250,7 +207,6 @@ PlasmaExtras.Representation {
                 // charging
                 Kirigami.AbstractCard {
                     Layout.fillWidth: true
-                    Kirigami.Theme.inherit: full.override     // cards use the desktop's View colours otherwise
                     visible: root.pluggedIn
                     contentItem: GridLayout {
                         columns: 4
@@ -308,7 +264,6 @@ PlasmaExtras.Representation {
                 // driving / navigation
                 Kirigami.AbstractCard {
                     Layout.fillWidth: true
-                    Kirigami.Theme.inherit: full.override     // cards use the desktop's View colours otherwise
                     visible: root.driving || root.ok(root.sv("sensor", "time_to_arrival"))
                     contentItem: ColumnLayout {
                         PlasmaComponents3.Label {
