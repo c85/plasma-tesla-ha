@@ -146,7 +146,7 @@
       }),
       btn(isDark() ? "moon" : "sun", "", { class: "theme sq", title: isDark() ? "Switch to light mode" : "Switch to dark mode",
         onclick: () => setAppearance(isDark() ? "light" : "dark") }),
-      btn("settings", "", { class: "ghost", title: "Settings", onclick: openSettings }));
+      btn("settings", "", { class: "ghost sq", title: "Settings", onclick: openSettings }));   // sq: as tall as the sun/moon, so they line up
   }
   function footer(m) {
     const v = T.attr("update", "update", "installed_version");
